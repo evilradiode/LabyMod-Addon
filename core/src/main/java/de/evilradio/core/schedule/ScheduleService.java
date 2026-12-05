@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import de.evilradio.core.EvilConstants;
 import de.evilradio.core.EvilRadioAddon;
 import de.evilradio.core.command.ListenMashupCommand;
-import de.evilradio.core.song.CurrentSong;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -86,7 +85,7 @@ public class ScheduleService {
 
   /**
    * Aktuell laufende Sendung: zuerst {@code onair} von heute, sonst Zeitfenster.
-   * Abgesagte Sendungen ({@code (Entfällt) …}) werden übersprungen – bleiben aber im Sendeplan.
+   * Abgesagte Sendungen werden übersprungen – bleiben aber im Sendeplan.
    */
   public @Nullable ScheduleShow currentOnAirShow() {
     LocalDate today = LocalDate.now();
@@ -116,7 +115,7 @@ public class ScheduleService {
 
   /**
    * Nächste geplante Sendung von heute, die noch nicht begonnen hat.
-   * Abgesagte Sendungen ({@code (Entfällt) …}) zählen nicht als „nächste Show“ im Hauptmenü.
+   * Abgesagte Sendungen zählen nicht als „nächste Show“ im Hauptmenü.
    */
   public @Nullable ScheduleShow nextUpcomingShowToday() {
     LocalDate today = LocalDate.now();
@@ -320,8 +319,7 @@ public class ScheduleService {
     return this.parseSendung(showObj.getAsJsonObject("sendungen"), dateStr, weekday);
   }
 
-  private @Nullable ScheduleShow parseSendung(
-      JsonObject sendung, String dateStr, String weekday) {
+  private @Nullable ScheduleShow parseSendung(JsonObject sendung, String dateStr, String weekday) {
     if (!sendung.has("von")) {
       return null;
     }
@@ -347,6 +345,7 @@ public class ScheduleService {
     boolean grussbox = this.isFlagOne(sendung, "grussbox");
     boolean event = this.isFlagOne(sendung, "event");
     boolean twitch = this.isFlagOne(sendung, "twitch");
+    boolean canceled = this.isFlagOne(sendung, "canceled");
 
     return new ScheduleShow(
         dateStr,
@@ -360,7 +359,9 @@ public class ScheduleService {
         onAir,
         grussbox,
         event,
-        twitch);
+        twitch,
+        canceled
+    );
   }
 
   /**
@@ -427,15 +428,11 @@ public class ScheduleService {
   }
 
   private boolean isShowCancelled(String startTimeStr, String endTimeStr) {
-    if (endTimeStr == null || endTimeStr.isEmpty()) {
-      return false;
-    }
+    if (endTimeStr == null || endTimeStr.isEmpty()) return false;
 
     LocalTime startTime = this.parseTime(startTimeStr);
     LocalTime endTime = this.parseTime(endTimeStr);
-    if (startTime == null || endTime == null) {
-      return false;
-    }
+    if (startTime == null || endTime == null) return false;
 
     long durationMinutes = ChronoUnit.MINUTES.between(startTime, endTime);
     return durationMinutes <= 10;
@@ -467,8 +464,7 @@ public class ScheduleService {
    * Kein Menü-Banner / keine Chat-Live-Nachricht – Sendeplan-Liste bleibt davon unberührt.
    */
   private boolean isUnavailableForLiveUi(ScheduleShow show) {
-    return CurrentSong.Show.isCancelledName(show.showName())
-        || this.isShowCancelled(show.startTime(), show.endTime());
+    return show.canceled() || this.isShowCancelled(show.startTime(), show.endTime());
   }
 
   private void sendLiveNotification(ScheduleShow show) {
@@ -607,7 +603,7 @@ public class ScheduleService {
   public record ScheduleShow(String date, String weekday, String startTime,
                              @Nullable String endTime, String showName, String moderator,
                              @Nullable String showPictureUrl, @Nullable String profilePictureUrl,
-                             boolean onAir, boolean grussbox, boolean event, boolean twitch) {
+                             boolean onAir, boolean grussbox, boolean event, boolean twitch, boolean canceled) {
 
     public String getTimeLabel() {
       if (this.endTime == null || this.endTime.isBlank()) {
