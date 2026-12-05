@@ -42,8 +42,6 @@ public class ScheduleShowRowWidget extends DivWidget {
     super.initialize(parent);
     this.children.clear();
 
-    boolean cancelled = CurrentSong.Show.isCancelledName(this.show.showName());
-
     // Links: Zeit → Avatar → Name → Twitch/Grußbox
     DivWidget meta = new DivWidget().addId("schedule-meta");
     DivWidget metaStack = new DivWidget().addId("schedule-meta-stack");
@@ -56,8 +54,8 @@ public class ScheduleShowRowWidget extends DivWidget {
             Component.text(this.show.moderator()).color(NamedTextColor.GRAY))
         .addId("schedule-moderator"));
 
-    boolean showGrussbox = !cancelled && this.mashupLive && this.show.grussbox();
-    boolean showTwitch = !cancelled && this.show.twitch();
+    boolean showGrussbox = !show.canceled() && this.mashupLive && this.show.grussbox();
+    boolean showTwitch = !show.canceled() && this.show.twitch();
     if (showGrussbox || showTwitch) {
       metaStack.addId("with-badges");
       if (showGrussbox) {
@@ -88,17 +86,17 @@ public class ScheduleShowRowWidget extends DivWidget {
     this.addChild(meta);
 
     // Rechts: Titel (+ ON AIR / ENTFÄLLT), darunter Banner
-    String displayName = cancelled
+    String displayName = show.canceled()
         ? CurrentSong.Show.stripCancelledPrefix(this.show.showName())
         : this.show.showName();
 
     DivWidget main = new DivWidget().addId("schedule-main");
     main.addChild(ComponentWidget.component(
-            Component.text(displayName).color(cancelled ? NamedTextColor.GRAY : NamedTextColor.WHITE))
+            Component.text(displayName).color(show.canceled() ? NamedTextColor.GRAY : NamedTextColor.WHITE))
         .addId("schedule-title"));
 
     // Gleiches Badge wie ON AIR (schedule-on-air) – nur anderer Text/Container-ID
-    if (cancelled) {
+    if (show.canceled()) {
       main.addChild(ComponentWidget.component(
               Component.translatable("evilradio.widget.cancelled").color(NamedTextColor.RED))
           .addId("schedule-on-air"));
