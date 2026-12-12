@@ -12,7 +12,7 @@ import de.evilradio.core.nametag.EvilRadioGroupTextTag;
 import de.evilradio.core.nametag.RadioStreamSharedTag;
 import de.evilradio.core.radio.RadioManager;
 import de.evilradio.core.radio.RadioStream;
-import de.evilradio.core.radio.RadioStreamService;
+import de.evilradio.core.service.RadioStreamService;
 import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.sharing.RadioStreamSharingController;
 import de.evilradio.core.song.CurrentSongService;

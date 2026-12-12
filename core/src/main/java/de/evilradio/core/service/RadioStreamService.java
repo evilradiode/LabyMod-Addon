@@ -1,4 +1,4 @@
-package de.evilradio.core.radio;
+package de.evilradio.core.service;
 
 import com.google.gson.JsonObject;
 import de.evilradio.core.EvilRadioAddon;
@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import de.evilradio.core.radio.RadioStream;
 import net.labymod.api.util.io.web.request.Request;
 import net.labymod.api.util.logging.Logging;
 
