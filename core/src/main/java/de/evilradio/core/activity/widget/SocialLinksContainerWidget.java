@@ -24,6 +24,10 @@ public class SocialLinksContainerWidget extends FlexibleContentWidget {
     discordIcon.setPressable(() -> OperatingSystem.getPlatform().openUrl(EvilConstants.DISCORD_URL));
     horizontalListWidget.addEntry(discordIcon);
 
+    IconWidget websiteIcon = new IconWidget(EvilTextures.SOCIAL_WEBSITE).addId("social-website");
+    websiteIcon.setPressable(() -> OperatingSystem.getPlatform().openUrl(EvilConstants.BASE_URL));
+    horizontalListWidget.addEntry(websiteIcon);
+
     IconWidget instagramIcon = new IconWidget(EvilTextures.SOCIAL_INSTAGRAM).addId("social-instagram");
     instagramIcon.setPressable(() -> OperatingSystem.getPlatform().openUrl(EvilConstants.INSTAGRAM_URL));
     horizontalListWidget.addEntry(instagramIcon);

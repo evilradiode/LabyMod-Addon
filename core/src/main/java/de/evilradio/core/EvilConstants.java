@@ -2,18 +2,19 @@ package de.evilradio.core;
 
 public class EvilConstants {
 
+  public static final String BASE_URL = "https://evil-radio.de";
   public static final String API_BASE_URL = "https://api.evil-radio.de";
   public static final String API_RADIO_INFO = "https://api.evil-radio.de/?radioInfo=";
   public static final String AZURACAST_NOW_PLAYING_URL = "https://broadcast.evil-radio.de/api/nowplaying";
   public static final String SCHEDULE_ENDPOINT = "https://api.evil-radio.de/sp";
   public static final String SCHEDULE_API_URL = "https://api.evil-radio.de/sp?opt=sendeplan";
 
-  public static final String DEEZER_SEARCH_ENDPOINT = "https://evil-radio.de/sendeplan/deezer-search?q=";
+  public static final String DEEZER_SEARCH_ENDPOINT = BASE_URL + "/sendeplan/deezer-search?q=";
 
   public static final String TWITCH_URL = "https://www.twitch.tv/evilradiode";
   public static final String TWITTER_URL = "https://x.com/EvilRadioDE";
   public static final String INSTAGRAM_URL = "https://instagram.com/evil_radio";
-  public static final String DISCORD_URL = "https://evil-radio.de/discord";
+  public static final String DISCORD_URL = BASE_URL + "/discord";
   public static final String TIKTOK_URL = "https://tiktok.com/@evilradio";
   public static final String YOUTUBE_URL = "https://youtube.com/channel/UCX4tEK8lov9tB3e82rdnk6w";
 

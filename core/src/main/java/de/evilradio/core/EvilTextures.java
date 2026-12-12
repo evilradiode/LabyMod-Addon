@@ -16,6 +16,7 @@ public class EvilTextures {
   public static final Icon SOCIAL_TWITCH = Icon.texture(ResourceLocation.create("evilradio", "textures/social/twitch.png"));
   public static final Icon SOCIAL_X_TWITTER = Icon.texture(ResourceLocation.create("evilradio", "textures/social/x-twitter.png"));
   public static final Icon SOCIAL_YOUTUBE = Icon.texture(ResourceLocation.create("evilradio", "textures/social/youtube.png"));
+  public static final Icon SOCIAL_WEBSITE = Icon.texture(ResourceLocation.create("evilradio", "textures/social/website.png"));
 
   public static class SpriteControls {
 
