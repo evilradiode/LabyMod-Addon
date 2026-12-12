@@ -4,7 +4,7 @@ import de.evilradio.core.EvilConstants;
 import de.evilradio.core.EvilRadioAddon;
 import de.evilradio.core.EvilTextures;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
-import de.evilradio.core.schedule.ScheduleService;
+import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.song.CurrentSong;
 import net.labymod.api.Laby;
 import net.labymod.api.client.component.Component;

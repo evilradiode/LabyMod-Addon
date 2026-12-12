@@ -1,6 +1,6 @@
 package de.evilradio.core.activity.widget;
 
-import de.evilradio.core.schedule.ScheduleService;
+import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.song.CurrentSongService.ShowStatus;
 import net.labymod.api.client.component.Component;
 import net.labymod.api.client.component.format.NamedTextColor;

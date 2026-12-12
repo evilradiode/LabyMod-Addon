@@ -13,7 +13,7 @@ import de.evilradio.core.configuration.EvilRadioConfiguration;
 import de.evilradio.core.radio.AudioEqualizer;
 import de.evilradio.core.radio.AudioSpectrumAnalyzer;
 import de.evilradio.core.radio.RadioStream;
-import de.evilradio.core.schedule.ScheduleService;
+import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.song.CurrentSong;
 import de.evilradio.core.song.CurrentSong.Show;
 import de.evilradio.core.song.CurrentSongService;

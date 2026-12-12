@@ -12,7 +12,7 @@ import de.evilradio.core.configuration.EvilRadioConfiguration.MenuPlayerPosition
 import de.evilradio.core.hudwidget.CurrentSongHudWidget;
 import de.evilradio.core.hudwidget.widget.LiveStatusLine;
 import de.evilradio.core.radio.RadioStream;
-import de.evilradio.core.schedule.ScheduleService;
+import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.song.CurrentSong;
 import de.evilradio.core.song.CurrentSongService.ShowStatus;
 import java.util.List;

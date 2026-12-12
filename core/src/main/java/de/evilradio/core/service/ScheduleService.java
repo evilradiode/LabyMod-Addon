@@ -1,4 +1,4 @@
-package de.evilradio.core.schedule;
+package de.evilradio.core.service;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
