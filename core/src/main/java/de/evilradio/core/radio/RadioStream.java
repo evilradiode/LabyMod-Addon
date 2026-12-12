@@ -118,19 +118,6 @@ public class RadioStream {
     return displayName;
   }
 
-  public String getIconUrl() {
-    return iconUrl;
-  }
-
-  public String getIconWithLogoUrl() {
-    return iconWithLogoUrl;
-  }
-
-  /** Für Debug-Logs: welche URL tatsächlich fürs Icon verwendet wird. */
-  public String resolvedIconUrl() {
-    return resolveIconUrl(this.iconUrl, this.iconWithLogoUrl);
-  }
-
   public String getAzuraCastShortcode() {
     return azuraCastShortcode;
   }
