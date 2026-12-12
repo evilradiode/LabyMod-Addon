@@ -11,6 +11,11 @@ public class EvilConstants {
   public static final String DEEZER_SEARCH_ENDPOINT = "https://evil-radio.de/sendeplan/deezer-search?q=";
 
   public static final String TWITCH_URL = "https://www.twitch.tv/evilradiode";
+  public static final String TWITTER_URL = "https://x.com/EvilRadioDE";
+  public static final String INSTAGRAM_URL = "https://instagram.com/evil_radio";
+  public static final String DISCORD_URL = "https://evil-radio.de/discord";
+  public static final String TIKTOK_URL = "https://tiktok.com/@evilradio";
+  public static final String YOUTUBE_URL = "https://youtube.com/channel/UCX4tEK8lov9tB3e82rdnk6w";
 
 
   public static final String AD_BREAK_MARKER = "START_AD_BREAK";

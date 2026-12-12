@@ -10,6 +10,13 @@ public class EvilTextures {
 
   public static final Icon LOGO = Icon.texture(LOGO_LOCATION);
 
+  public static final Icon SOCIAL_DISCORD = Icon.texture(ResourceLocation.create("evilradio", "textures/social/discord.png"));
+  public static final Icon SOCIAL_INSTAGRAM = Icon.texture(ResourceLocation.create("evilradio", "textures/social/instagram.png"));
+  public static final Icon SOCIAL_TIKTOK = Icon.texture(ResourceLocation.create("evilradio", "textures/social/tiktok.png"));
+  public static final Icon SOCIAL_TWITCH = Icon.texture(ResourceLocation.create("evilradio", "textures/social/twitch.png"));
+  public static final Icon SOCIAL_X_TWITTER = Icon.texture(ResourceLocation.create("evilradio", "textures/social/x-twitter.png"));
+  public static final Icon SOCIAL_YOUTUBE = Icon.texture(ResourceLocation.create("evilradio", "textures/social/youtube.png"));
+
   public static class SpriteControls {
 
     public static final ThemeTextureLocation TEXTURE = ThemeTextureLocation.of("evilradio:controls", 20, 20);

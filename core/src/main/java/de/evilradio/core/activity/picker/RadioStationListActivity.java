@@ -8,6 +8,7 @@ import de.evilradio.core.EvilTextures.SpriteControls;
 import de.evilradio.core.activity.picker.widget.RadioStationRowWidget;
 import de.evilradio.core.activity.picker.widget.ScheduleShowRowWidget;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
+import de.evilradio.core.activity.widget.SocialLinksContainerWidget;
 import de.evilradio.core.configuration.EvilRadioConfiguration;
 import de.evilradio.core.radio.AudioEqualizer;
 import de.evilradio.core.radio.AudioSpectrumAnalyzer;
@@ -244,6 +245,8 @@ public class RadioStationListActivity extends SimpleActivity {
       this.buildScheduleContent(panel);
       panel.addId("schedule-tab");
     }
+
+    panel.addChild(new SocialLinksContainerWidget());
 
     this.document.addChild(panel);
     this.appliedCoverKey = null;

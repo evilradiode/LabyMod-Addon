@@ -1,0 +1,21 @@
+SocialLinksContainer {
+  height: 20;
+  width: fit-content;
+  background-color: #474747;
+  background-color-transition-duration: 120;
+  border: 1;
+  border-color: #000000;
+}
+
+.social-links {
+  width: fit-content;
+  height: fit-content;
+  space-between-entries: 5;
+  margin: 2 0 0 5;
+
+  Icon {
+    height: 15;
+    width: 15;
+  }
+
+}

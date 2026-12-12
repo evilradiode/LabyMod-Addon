@@ -1,0 +1,22 @@
+SocialLinksContainer {
+  height: 20;
+  width: fit-content;
+  renderer: "Card";
+  background-color: var(--surface-2);
+  border-color: var(--background-color-border);
+  border-radius: var(--border-radius);
+  border-thickness: var(--border-thickness);
+}
+
+.social-links {
+  width: fit-content;
+  height: fit-content;
+  space-between-entries: 5;
+  margin: 2 0 0 5;
+
+  Icon {
+    height: 15;
+    width: 15;
+  }
+
+}
