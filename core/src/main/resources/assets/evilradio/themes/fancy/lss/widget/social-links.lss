@@ -18,4 +18,32 @@ SocialLinksContainer {
     width: 15;
   }
 
+  .social-discord:hover {
+    color: #5865F2;
+  }
+
+  .social-website:hover {
+    color: red;
+  }
+
+  .social-instagram:hover {
+    color: #FD1D1D;
+  }
+
+  .social-twitch:hover {
+    color: #8956FB;
+  }
+
+  .social-x:hover {
+    color: #000000;
+  }
+
+  .social-tiktok:hover {
+    color: #FE2C55;
+  }
+
+  .social-youtube:hover {
+    color: #FF0000;
+  }
+
 }
