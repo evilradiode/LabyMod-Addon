@@ -60,9 +60,6 @@ public class GroupService {
               }
             });
           }
-
-          logging.info("Loaded {} groups and {} users", groups.size(), users.size());
-
         });
   }
 
