@@ -82,7 +82,6 @@ public class RadioStreamService {
             this.streams.putAll(loaded);
             this.sortStreamsByUsageLocked();
           }
-          logging.info("Loaded " + loaded.size() + " radio streams");
           this.notifyStreamsChanged();
           if (callback != null) {
             this.runOnRenderThread(callback);
