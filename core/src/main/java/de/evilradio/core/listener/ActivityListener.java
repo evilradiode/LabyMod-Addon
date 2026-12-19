@@ -8,6 +8,7 @@ import de.evilradio.core.EvilTextures.SpriteControls;
 import de.evilradio.core.activity.picker.StationPickerController;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
 import de.evilradio.core.activity.widget.MashupLiveBannerWidget;
+import de.evilradio.core.configuration.MenuPlayerConfiguration;
 import de.evilradio.core.configuration.MenuPlayerConfiguration.MenuPlayerPosition;
 import de.evilradio.core.hudwidget.CurrentSongHudWidget;
 import de.evilradio.core.hudwidget.widget.LiveStatusLine;
@@ -122,8 +123,6 @@ public class ActivityListener implements Updatable {
 
   private ButtonWidget playPauseButton;
 
-  private static final String MAIN_MENU_ACTIVITY_ID = "labymod:main_menu";
-  private static final String MULTIPLAYER_ACTIVITY_ID = "labymod:multiplayer";
   private static final String PROGRESS_FILL_WIDTH_KEY = "--menu-song-progress-width";
   private static final float PROGRESS_TRACK_WIDTH = 120f;
 
@@ -778,8 +777,8 @@ public class ActivityListener implements Updatable {
   }
 
   private static boolean isMenuPlayerHost(String identifier) {
-    return MAIN_MENU_ACTIVITY_ID.equals(identifier)
-        || MULTIPLAYER_ACTIVITY_ID.equals(identifier);
+    return MenuPlayerConfiguration.MAIN_MENU_ACTIVITY_ID.equals(identifier)
+        || MenuPlayerConfiguration.MULTIPLAYER_ACTIVITY_ID.equals(identifier);
   }
 
   private static String stationLabel(RadioStream stream) {

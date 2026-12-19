@@ -15,6 +15,9 @@ import net.labymod.api.configuration.settings.annotation.SettingSection;
 @SpriteTexture("sprite/settings")
 public class MenuPlayerConfiguration extends Config {
 
+  public static final String MAIN_MENU_ACTIVITY_ID = "labymod:main_menu";
+  public static final String MULTIPLAYER_ACTIVITY_ID = "labymod:multiplayer";
+
   @SpriteSlot(x = 3)
   @IntroducedIn(namespace = "evilradio", value = "2.0.0")
   @DropdownSetting
