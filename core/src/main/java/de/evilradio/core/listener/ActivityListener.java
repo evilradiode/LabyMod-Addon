@@ -8,7 +8,7 @@ import de.evilradio.core.EvilTextures.SpriteControls;
 import de.evilradio.core.activity.picker.StationPickerController;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
 import de.evilradio.core.activity.widget.MashupLiveBannerWidget;
-import de.evilradio.core.configuration.EvilRadioConfiguration.MenuPlayerPosition;
+import de.evilradio.core.configuration.MenuPlayerConfiguration.MenuPlayerPosition;
 import de.evilradio.core.hudwidget.CurrentSongHudWidget;
 import de.evilradio.core.hudwidget.widget.LiveStatusLine;
 import de.evilradio.core.radio.RadioStream;
@@ -47,7 +47,7 @@ public class ActivityListener implements Updatable {
 
   public ActivityListener(EvilRadioAddon addon) {
     this.addon = addon;
-    this.addon.configuration().menuPlayerPosition().addChangeListener(menuPlayerPosition ->
+    this.addon.configuration().menuPlayerConfiguration().playerPosition().addChangeListener(menuPlayerPosition ->
         this.addon.labyAPI().minecraft().executeOnRenderThread(this::syncMenuPlayerVisibility));
 
     this.addon.configuration().enabled().addChangeListener(enabled ->
@@ -149,7 +149,7 @@ public class ActivityListener implements Updatable {
 
   private boolean shouldShowMenuPlayer() {
     return this.addon.configuration().enabled().get()
-        && this.addon.configuration().menuPlayerPosition().get() != MenuPlayerPosition.DISABLED;
+        && this.addon.configuration().menuPlayerConfiguration().playerPosition().get() != MenuPlayerPosition.DISABLED;
   }
 
   private void syncMenuPlayerVisibility() {
@@ -219,13 +219,13 @@ public class ActivityListener implements Updatable {
     this.lastRenderedElapsed = -1L;
     this.lastRenderedProgressPercent = -1;
     this.lastRenderedHadDuration = false;
-    if (this.addon.configuration().menuPlayerMinimized().get()) {
+    if (this.addon.configuration().menuPlayerConfiguration().playerMinimized().get()) {
       this.restoreWidget = new IconWidget(EvilTextures.LOGO).addId("player-restore");
       this.applyMenuPlayerPosition(this.restoreWidget);
       this.restoreWidget.tooltip(
           Tooltip.text(Component.translatable("evilradio.widget.restorePlayer", NamedTextColor.GRAY)));
       this.restoreWidget.setPressable(() -> {
-        this.addon.configuration().menuPlayerMinimized().set(false);
+        this.addon.configuration().menuPlayerConfiguration().playerMinimized().set(false);
         this.rebuildMenuPlayer();
       });
       document.addChildInitialized(this.restoreWidget);
@@ -255,7 +255,7 @@ public class ActivityListener implements Updatable {
     chrome.addEntry(moveButton);
 
     ButtonWidget closeButton = ButtonWidget.icon(EvilTextures.SpriteCommon.X, () -> {
-      this.addon.configuration().menuPlayerMinimized().set(true);
+      this.addon.configuration().menuPlayerConfiguration().playerMinimized().set(true);
       this.rebuildMenuPlayer();
     }).addId("player-close");
     closeButton.tooltip(
@@ -745,12 +745,12 @@ public class ActivityListener implements Updatable {
   }
 
   private boolean isMenuPlayerLeft() {
-    MenuPlayerPosition position = this.addon.configuration().menuPlayerPosition().get();
+    MenuPlayerPosition position = this.addon.configuration().menuPlayerConfiguration().playerPosition().get();
     return position != null && position.isLeft();
   }
 
   private void toggleMenuPlayerSide() {
-    this.addon.configuration().menuPlayerPosition().set(
+    this.addon.configuration().menuPlayerConfiguration().playerPosition().set(
         this.isMenuPlayerLeft()
             ? MenuPlayerPosition.BOTTOM_RIGHT
             : MenuPlayerPosition.BOTTOM_LEFT);

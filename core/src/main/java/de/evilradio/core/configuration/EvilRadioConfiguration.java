@@ -40,12 +40,7 @@ public class EvilRadioConfiguration extends AddonConfig {
 
   @SpriteSlot(x = 3)
   @IntroducedIn(namespace = "evilradio", value = "2.0.0")
-  @DropdownSetting
-  @DropdownEntryTranslationPrefix("evilradio.settings.menuPlayerPosition.type")
-  private final ConfigProperty<MenuPlayerPosition> menuPlayerPosition = new ConfigProperty<>(MenuPlayerPosition.BOTTOM_RIGHT);
-
-  @Exclude
-  private final ConfigProperty<Boolean> menuPlayerMinimized = new ConfigProperty<>(false);
+  private final MenuPlayerConfiguration menuPlayerConfiguration = new MenuPlayerConfiguration();
 
   @SpriteSlot(y = 2)
   @IntroducedIn(namespace = "evilradio", value = "2.0.0")
@@ -113,12 +108,8 @@ public class EvilRadioConfiguration extends AddonConfig {
     return this.audioEqualizer;
   }
 
-  public ConfigProperty<MenuPlayerPosition> menuPlayerPosition() {
-    return menuPlayerPosition;
-  }
-
-  public ConfigProperty<Boolean> menuPlayerMinimized() {
-    return menuPlayerMinimized;
+  public MenuPlayerConfiguration menuPlayerConfiguration() {
+    return menuPlayerConfiguration;
   }
 
   public NameTagSettings nameTagSettings() {
@@ -155,16 +146,6 @@ public class EvilRadioConfiguration extends AddonConfig {
 
   public ConfigProperty<Boolean> debugForceMashupLive() {
     return debugForceMashupLive;
-  }
-
-  public enum MenuPlayerPosition {
-    DISABLED,
-    BOTTOM_RIGHT,
-    BOTTOM_LEFT;
-
-    public boolean isLeft() {
-      return this == BOTTOM_LEFT;
-    }
   }
 
   public enum AutoStartMode {
