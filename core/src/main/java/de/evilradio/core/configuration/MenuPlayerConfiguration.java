@@ -44,11 +44,11 @@ public class MenuPlayerConfiguration extends Config {
     return playerMinimized;
   }
 
-  public ConfigProperty<Boolean> getVisibleMainMenu() {
+  public ConfigProperty<Boolean> visibleMainMenu() {
     return visibleMainMenu;
   }
 
-  public ConfigProperty<Boolean> getVisibleMultiplayer() {
+  public ConfigProperty<Boolean> visibleMultiplayer() {
     return visibleMultiplayer;
   }
 
