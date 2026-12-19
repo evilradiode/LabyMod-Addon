@@ -5,6 +5,7 @@ import de.evilradio.core.EvilRadioAddon;
 import de.evilradio.core.EvilTextures;
 import de.evilradio.core.EvilTextures.SpriteCommon;
 import de.evilradio.core.EvilTextures.SpriteControls;
+import de.evilradio.core.activity.picker.widget.NewsRowWidget;
 import de.evilradio.core.activity.picker.widget.RadioStationRowWidget;
 import de.evilradio.core.activity.picker.widget.ScheduleShowRowWidget;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
@@ -66,7 +67,8 @@ public class RadioStationListActivity extends SimpleActivity {
 
   private enum PickerTab {
     STATIONS,
-    SCHEDULE
+    SCHEDULE,
+    NEWS
   }
 
   public static final TextColor SONG_COLOR = TextColor.color(220, 220, 225);
@@ -101,6 +103,7 @@ public class RadioStationListActivity extends SimpleActivity {
   private ScrollWidget stationScroll;
   private HorizontalListWidget scheduleDayChips;
   private ScrollWidget scheduleScroll;
+  private ScrollWidget newsScroll;
   private SliderWidget volumeSlider;
   private ButtonWidget playPauseButton;
   private ButtonWidget wishBoxButton;
@@ -206,14 +209,18 @@ public class RadioStationListActivity extends SimpleActivity {
     ButtonWidget scheduleTabButton = ButtonWidget.i18n("evilradio.picker.tab.schedule", () -> this.switchTab(PickerTab.SCHEDULE))
         .addId("picker-tab")
         .addId("picker-tab-schedule");
-    if (this.activeTab == PickerTab.STATIONS) {
-      stationsTabButton.addId("active");
-    } else {
-      scheduleTabButton.addId("active");
+    ButtonWidget newsTabButton = ButtonWidget.i18n("evilradio.picker.tab.news", () -> this.switchTab(PickerTab.NEWS))
+        .addId("picker-tab")
+        .addId("picker-tab-news");
+    switch (this.activeTab) {
+      case STATIONS -> stationsTabButton.addId("active");
+      case SCHEDULE -> scheduleTabButton.addId("active");
+      case NEWS -> newsTabButton.addId("active");
     }
 
     tabs.addEntry(stationsTabButton);
     tabs.addEntry(scheduleTabButton);
+    tabs.addEntry(newsTabButton);
     header.addChild(tabs);
 
     header.addChild(ButtonWidget.icon(SpriteCommon.X, this::displayPreviousScreen).addId("picker-close-x"));
@@ -238,12 +245,18 @@ public class RadioStationListActivity extends SimpleActivity {
     this.equalizerWidget = null;
     this.scheduleDayChips = null;
     this.scheduleScroll = null;
+    this.newsScroll = null;
 
-    if (this.activeTab == PickerTab.STATIONS) {
-      this.buildStationsContent(panel);
-    } else {
-      this.buildScheduleContent(panel);
-      panel.addId("schedule-tab");
+    switch (this.activeTab) {
+      case STATIONS -> this.buildStationsContent(panel);
+      case SCHEDULE -> {
+        this.buildScheduleContent(panel);
+        panel.addId("schedule-tab");
+      }
+      case NEWS -> {
+        this.buildNewsContent(panel);
+        panel.addId("news-tab");
+      }
     }
 
     panel.addChild(new SocialLinksContainerWidget());
@@ -291,6 +304,14 @@ public class RadioStationListActivity extends SimpleActivity {
           SCHEDULE_SCROLL_MAX_HEIGHT
       );
       this.scheduleScroll.setVariable(SCHEDULE_SCROLL_HEIGHT_VAR, height);
+    }
+    if (this.newsScroll != null) {
+      float height = clamp(
+          maxPanelHeight - SCHEDULE_CHROME_HEIGHT,
+          SCHEDULE_SCROLL_MIN_HEIGHT,
+          SCHEDULE_SCROLL_MAX_HEIGHT
+      );
+      this.newsScroll.setVariable(SCHEDULE_SCROLL_HEIGHT_VAR, height);
     }
   }
 
@@ -519,6 +540,23 @@ public class RadioStationListActivity extends SimpleActivity {
     this.scheduleScroll = new ScrollWidget(scheduleList).addId("schedule-scroll");
     this.scheduleScroll.setVariable(SCHEDULE_SCROLL_HEIGHT_VAR, SCHEDULE_SCROLL_MAX_HEIGHT);
     panel.addChild(this.scheduleScroll);
+  }
+
+  private void buildNewsContent(VerticalListWidget<Widget> panel) {
+    VerticalListWidget<Widget> newsList = new VerticalListWidget<>().addId("news-list");
+    if (this.addon.newsService().news().isEmpty()) {
+      DivWidget loadingBox = new DivWidget().addId("news-empty-box");
+      loadingBox.addChild(ComponentWidget.component(
+              Component.translatable("evilradio.news.noNewsFound").color(NamedTextColor.GRAY))
+          .addId("news-empty"));
+      newsList.addChild(loadingBox);
+    } else {
+        this.addon.newsService().news().forEach(newsEntry -> newsList.addChild(new NewsRowWidget(newsEntry)));
+    }
+
+    this.newsScroll = new ScrollWidget(newsList).addId("news-scroll");
+    this.newsScroll.setVariable(SCHEDULE_SCROLL_HEIGHT_VAR, SCHEDULE_SCROLL_MAX_HEIGHT);
+    panel.addChild(this.newsScroll);
   }
 
   @Override
@@ -1269,6 +1307,14 @@ public class RadioStationListActivity extends SimpleActivity {
       // Hover-Check oft false → Scroll immer an Schedule-Liste weiterreichen
       if (this.scheduleScroll != null
           && this.scheduleScroll.mouseScrolled(mouse, scrollDelta)) {
+        return true;
+      }
+      return super.mouseScrolled(mouse, scrollDelta);
+    }
+    if (this.activeTab == PickerTab.NEWS) {
+      // Hover-Check oft false → Scroll immer an Schedule-Liste weiterreichen
+      if (this.newsScroll != null
+          && this.newsScroll.mouseScrolled(mouse, scrollDelta)) {
         return true;
       }
       return super.mouseScrolled(mouse, scrollDelta);

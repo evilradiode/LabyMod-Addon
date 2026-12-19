@@ -74,7 +74,8 @@
       "listNavHint": "Maus / ↑↓: wählen | Scroll über Liste: scrollen",
       "tab": {
         "stations": "Sender",
-        "schedule": "Sendeplan"
+        "schedule": "Sendeplan",
+        "news": "Neuigkeiten"
       },
       "schedule": {
         "today": "Heute",

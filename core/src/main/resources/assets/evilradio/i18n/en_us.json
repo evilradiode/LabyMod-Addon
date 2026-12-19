@@ -74,7 +74,8 @@
       "listNavHint": "Mouse / ↑↓: select | Scroll over list: scroll",
       "tab": {
         "stations": "Stations",
-        "schedule": "Schedule"
+        "schedule": "Schedule",
+        "news": "News"
       },
       "schedule": {
         "today": "Today",

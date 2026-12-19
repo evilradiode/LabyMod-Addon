@@ -70,7 +70,7 @@
 
 .picker-tab {
   top: 0;
-  width: 120;
+  width: 80;
   height: 20;
   padding: 0;
   background-color: rgba(100, 100, 100, 180);
@@ -452,3 +452,81 @@
   text-shadow: 1 1 2 rgba(0, 0, 0, 0.75);
 }
 
+.news-panel {
+  width: 100%;
+  height: fit-content;
+  space-between-entries: 8;
+}
+
+.schedule-day-chips {
+  width: 100%;
+  height: 24;
+  layout: spread;
+}
+
+.schedule-day-chip {
+  width: fit-content;
+  height: 22;
+  padding: 2 4 1 3;
+  max-lines: 2;
+  overflow-strategy: clip;
+}
+
+/* Button-Text sitzt sonst zu weit oben */
+.schedule-day-chip .button-text {
+  margin: 6 0 0 0;
+  left: 0;
+  width: fit-content;
+  text-align: center;
+}
+
+.schedule-day-chip.active {
+  background-color: var(--accent-button-color) !important;
+  border-color: var(--accent-button-color-border) !important;
+}
+
+.news-scroll {
+  width: 100%;
+  height: var(--schedule-scroll-height);
+}
+
+.news-scroll Scrollbar {
+  use-lss-position: true;
+  right: 0;
+  top: 3;
+  bottom: 3;
+  width: 4;
+  margin-left: 8;
+}
+
+.news-list {
+  width: 100%;
+  height: fit-content;
+  space-between-entries: 6;
+}
+
+.schedule-day-header {
+  width: 100%;
+  height: fit-content;
+  font-size: 0.75;
+  text-shadow: 1 1 2 rgba(0, 0, 0, 0.85);
+}
+
+.news-empty-box {
+  width: 100%;
+  height: 60;
+  background-color: #474747;
+  border: 1;
+  border-color: #000000;
+}
+
+.news-empty {
+  left: 50%;
+  top: 50%;
+  width: fit-content;
+  height: fit-content;
+  alignment-x: center;
+  alignment-y: center;
+  font-size: 0.75;
+  text-shadow: 1 1 2 rgba(0, 0, 0, 0.75);
+}

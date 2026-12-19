@@ -12,6 +12,7 @@ import de.evilradio.core.nametag.EvilRadioGroupTextTag;
 import de.evilradio.core.nametag.RadioStreamSharedTag;
 import de.evilradio.core.radio.RadioManager;
 import de.evilradio.core.radio.RadioStream;
+import de.evilradio.core.service.NewsService;
 import de.evilradio.core.service.RadioStreamService;
 import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.sharing.RadioStreamSharingController;
@@ -42,6 +43,7 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
   private RadioStreamService radioStreamService;
   private CurrentSongService currentSongService;
   private ScheduleService scheduleService;
+  private NewsService newsService;
 
   private CurrentSongHudWidget currentSongHudWidget;
   private ActivityListener activityListener;
@@ -90,6 +92,9 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
         this.startLastStreamWithDelay("game start");
       }
     });
+
+    this.newsService = new NewsService(this);
+    this.newsService.loadNews();
 
     this.radioStationListActivity = new RadioStationListActivity(this);
 
@@ -207,6 +212,10 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
 
   public ScheduleService scheduleService() {
     return scheduleService;
+  }
+
+  public NewsService newsService() {
+    return newsService;
   }
 
   public RadioStreamSharingController sharingController() {
