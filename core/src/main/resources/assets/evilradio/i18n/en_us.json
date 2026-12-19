@@ -245,6 +245,23 @@
         "name": "Preview live banner",
         "description": "Shows the Mashup live banner on the menu player, even if no show is on air."
       },
+      "menuPlayerConfiguration": {
+        "name": "Menu Player Settings",
+        "header": {
+          "visibleMenus": {
+            "name": "Menus where the player is visible"
+          }
+        },
+        "visibleMainMenu": {
+          "name": "In the main menu"
+        },
+        "visibleMultiplayer": {
+          "name": "In the multiplayer menu"
+        },
+        "visibleSingleplayer": {
+          "name": "In the singleplayer menu"
+        }
+      },
       "nameTagSettings": {
         "name": "Nametag Settings",
         "header": {

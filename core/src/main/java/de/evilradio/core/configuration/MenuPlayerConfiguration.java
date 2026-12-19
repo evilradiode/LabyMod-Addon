@@ -17,6 +17,7 @@ public class MenuPlayerConfiguration extends Config {
 
   public static final String MAIN_MENU_ACTIVITY_ID = "labymod:main_menu";
   public static final String MULTIPLAYER_ACTIVITY_ID = "labymod:multiplayer";
+  public static final String SINGLEPLAYER_ACTIVITY_ID = "labymod:singleplayer_overlay";
 
   @SpriteSlot(x = 3)
   @IntroducedIn(namespace = "evilradio", value = "2.0.0")
@@ -36,6 +37,9 @@ public class MenuPlayerConfiguration extends Config {
   @SwitchSetting
   private final ConfigProperty<Boolean> visibleMultiplayer = new ConfigProperty<>(true);
 
+  @SwitchSetting
+  private final ConfigProperty<Boolean> visibleSingleplayer = new ConfigProperty<>(true);
+
   public ConfigProperty<MenuPlayerPosition> playerPosition() {
     return playerPosition;
   }
@@ -50,6 +54,10 @@ public class MenuPlayerConfiguration extends Config {
 
   public ConfigProperty<Boolean> visibleMultiplayer() {
     return visibleMultiplayer;
+  }
+
+  public ConfigProperty<Boolean> visibleSingleplayer() {
+    return visibleSingleplayer;
   }
 
   public enum MenuPlayerPosition {

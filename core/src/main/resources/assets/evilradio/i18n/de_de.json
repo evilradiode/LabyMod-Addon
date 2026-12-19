@@ -242,6 +242,23 @@
         "name": "Live-Banner testen",
         "description": "Blendet den Mashup-Live-Kasten im Menü-Player ein, unabhängig von einer echten Sendung."
       },
+      "menuPlayerConfiguration": {
+        "name": "Menü-Player Einstellungen",
+        "header": {
+          "visibleMenus": {
+            "name": "Menüs in den der Player sichtbar ist"
+          }
+        },
+        "visibleMainMenu": {
+          "name": "Im Hauptmenü"
+        },
+        "visibleMultiplayer": {
+          "name": "Im Mehrspielermenü"
+        },
+        "visibleSingleplayer": {
+          "name": "Im Einzelspielermenü"
+        }
+      },
       "nameTagSettings": {
         "name": "Nametag Einstellungen",
         "header": {

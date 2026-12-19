@@ -54,6 +54,13 @@ public class ActivityListener implements Updatable {
     this.addon.configuration().enabled().addChangeListener(enabled ->
         this.addon.labyAPI().minecraft().executeOnRenderThread(this::syncMenuPlayerVisibility));
 
+    this.addon.configuration().menuPlayerConfiguration().visibleMainMenu().addChangeListener(visibility ->
+        this.addon.labyAPI().minecraft().executeOnRenderThread(this::syncMenuPlayerVisibility));
+    this.addon.configuration().menuPlayerConfiguration().visibleSingleplayer().addChangeListener(visibility ->
+        this.addon.labyAPI().minecraft().executeOnRenderThread(this::syncMenuPlayerVisibility));
+    this.addon.configuration().menuPlayerConfiguration().visibleMultiplayer().addChangeListener(visibility ->
+        this.addon.labyAPI().minecraft().executeOnRenderThread(this::syncMenuPlayerVisibility));
+
     this.addon.configuration().debugForceMashupLive().addChangeListener(enabled ->
         this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
           this.lastBannerMode = -1;
@@ -68,12 +75,12 @@ public class ActivityListener implements Updatable {
   @Subscribe
   public void onActivityInitialize(ActivityInitializeEvent event) {
     if (!isMenuPlayerHost(event.getIdentifier())) return;
-    this.mainMenuActivity = event.activity();
+    this.parentActivity = event.activity();
     this.detachMenuPlayerWidgets();
     if (!this.shouldShowMenuPlayer()) return;
     this.addRadioController(event.activity());
-    mainMenuActivity.addCloseRunnable(() -> {
-      this.mainMenuActivity = null;
+    parentActivity.addCloseRunnable(() -> {
+      this.parentActivity = null;
       this.clearMainMenuPlayerWidgets();
     });
   }
@@ -106,7 +113,7 @@ public class ActivityListener implements Updatable {
     }
   }
 
-  private Activity mainMenuActivity;
+  private Activity parentActivity;
   private FlexibleContentWidget songContainer;
   private FlexibleContentWidget songContent;
   private MashupLiveBannerWidget mashupLiveBanner;
@@ -156,7 +163,7 @@ public class ActivityListener implements Updatable {
   }
 
   private void applyMainMenuPlayerVisibility(boolean enabled) {
-    if (this.mainMenuActivity == null) return;
+    if (this.parentActivity == null) return;
     if (enabled) {
       this.rebuildMenuPlayer();
       return;
@@ -167,15 +174,15 @@ public class ActivityListener implements Updatable {
   }
 
   private void rebuildMenuPlayer() {
-    if (this.mainMenuActivity == null || !this.shouldShowMenuPlayer()) return;
+    if (this.parentActivity == null || !this.shouldShowMenuPlayer()) return;
     this.removeMenuPlayerFromDocument();
     this.detachMenuPlayerWidgets();
-    this.addRadioController(this.mainMenuActivity);
+    this.addRadioController(this.parentActivity);
   }
 
   private void removeMenuPlayerFromDocument() {
-    if (this.mainMenuActivity == null) return;
-    Document document = this.mainMenuActivity.document();
+    if (this.parentActivity == null) return;
+    Document document = this.parentActivity.document();
     document.removeChild("song-container");
     document.removeChild("player-restore");
   }
@@ -776,9 +783,17 @@ public class ActivityListener implements Updatable {
     this.updateTrack(this.addon.currentSongService().getCurrentSong());
   }
 
-  private static boolean isMenuPlayerHost(String identifier) {
-    return MenuPlayerConfiguration.MAIN_MENU_ACTIVITY_ID.equals(identifier)
-        || MenuPlayerConfiguration.MULTIPLAYER_ACTIVITY_ID.equals(identifier);
+  private boolean isMenuPlayerHost(String identifier) {
+    if(identifier == null) return false;
+    return switch (identifier) {
+      case MenuPlayerConfiguration.MAIN_MENU_ACTIVITY_ID ->
+          this.addon.configuration().menuPlayerConfiguration().visibleMainMenu().get();
+      case MenuPlayerConfiguration.MULTIPLAYER_ACTIVITY_ID ->
+          this.addon.configuration().menuPlayerConfiguration().visibleMultiplayer().get();
+      case MenuPlayerConfiguration.SINGLEPLAYER_ACTIVITY_ID ->
+          this.addon.configuration().menuPlayerConfiguration().visibleSingleplayer().get();
+      default -> false;
+    };
   }
 
   private static String stationLabel(RadioStream stream) {
