@@ -83,7 +83,7 @@ public class MusicWishBoxActivity extends SimpleActivity {
     ButtonWidget sendButton = null;
 
     CurrentSong currentSong = this.addon.currentSongService().getCurrentSong();
-    if(currentSong != null && currentSong.isOnAir() && currentSong.isWishBoxEnabled()) {
+    if(currentSong != null && StationPickerController.isMashup(this.addon.radioStreamService().getLastSelectedStream()) && currentSong.isOnAir() && currentSong.isWishBoxEnabled()) {
 
       HorizontalListWidget nameAgeContainer = new HorizontalListWidget().addId("name-age-container");
 
