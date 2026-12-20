@@ -36,7 +36,8 @@
             "cooldown": "Du hast bereits einen Gruss gesendet. Bitte warte mindestens 5 Minuten, bevor du einen anderen absenden kannst.",
             "noModerator": "Derzeit ist kein Moderator live.",
             "moderatorDisabled": "Der Moderator hat die Gruss- und Wunschbox deaktiviert.",
-            "notListening": "Du hörst derzeit keine Station."
+            "notListening": "Du hörst derzeit keine Station.",
+            "noMashup": "Du kannst nur Wünsche auf dem Mashup Stream absenden."
           },
           "nameInformation": "Wenn du keinen Namen eingibst, wird dein Minecraft Username anstelle deines Namens übermittelt.",
           "success": "Dein Gruss/Wunsch wurde erfolgreich gesendet."

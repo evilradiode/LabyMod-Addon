@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import de.evilradio.core.EvilConstants;
 import de.evilradio.core.EvilRadioAddon;
 import de.evilradio.core.EvilTextures;
+import de.evilradio.core.activity.picker.StationPickerController;
 import de.evilradio.core.activity.widget.AutoCompleteWidget;
 import de.evilradio.core.song.CurrentSong;
 import net.labymod.api.Laby;
@@ -168,7 +169,9 @@ public class MusicWishBoxActivity extends SimpleActivity {
       if(currentSong == null) {
         content.addContent(ComponentWidget.i18n("evilradio.form.wishbox.submit.error.notListening", NamedTextColor.GRAY).addId("error-message"));
       } else {
-        if(!currentSong.isOnAir()) {
+        if(!StationPickerController.isMashup(this.addon.radioStreamService().getLastSelectedStream())) {
+          content.addContent(ComponentWidget.i18n("evilradio.form.wishbox.submit.error.noMashup", NamedTextColor.GRAY).addId("error-message"));
+        } else if(!currentSong.isOnAir()) {
           content.addContent(ComponentWidget.i18n("evilradio.form.wishbox.submit.error.noModerator", NamedTextColor.GRAY).addId("error-message"));
         } else {
           content.addContent(ComponentWidget.i18n("evilradio.form.wishbox.submit.error.moderatorDisabled", NamedTextColor.GRAY).addId("error-message"));

@@ -36,7 +36,8 @@
             "cooldown": "You have already sent a greeting. Please wait at least 5 minutes before sending another one.",
             "noModerator": "There is currently no moderator live.",
             "moderatorDisabled": "The moderator has disabled the wishbox.",
-            "notListening": "You are not listening to any station."
+            "notListening": "You are not listening to any station.",
+            "noMashup": "You can only submit wishes on the Mashup Stream."
           },
           "nameInformation": "Since you haven't entered a name, your Minecraft Username was submitted instead.",
           "success": "Your greeting/wish has been sent successfully."
