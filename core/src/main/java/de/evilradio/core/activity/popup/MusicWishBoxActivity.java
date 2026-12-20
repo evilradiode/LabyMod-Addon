@@ -411,7 +411,6 @@ public class MusicWishBoxActivity extends SimpleActivity {
                 Component.translatable("evilradio.form.wishbox.submit.error.title", NamedTextColor.RED),
                 Component.text(decodeErrorMessage(response.getStatusCode()), NamedTextColor.GRAY)
             );
-            this.addon.logger().info("Wishbox Status: {}", response.getStatusCode());
             this.submitting.set(false);
             return;
           }
