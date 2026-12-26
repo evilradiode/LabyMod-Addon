@@ -7,6 +7,7 @@ import de.evilradio.core.EvilTextures.SpriteCommon;
 import de.evilradio.core.EvilTextures.SpriteControls;
 import de.evilradio.core.activity.picker.StationPickerController;
 import de.evilradio.core.activity.popup.MusicWishBoxActivity;
+import de.evilradio.core.activity.widget.EventBannerWidget;
 import de.evilradio.core.activity.widget.MashupLiveBannerWidget;
 import de.evilradio.core.configuration.MenuPlayerConfiguration;
 import de.evilradio.core.configuration.MenuPlayerConfiguration.MenuPlayerPosition;
@@ -117,6 +118,7 @@ public class ActivityListener implements Updatable {
   private FlexibleContentWidget songContainer;
   private FlexibleContentWidget songContent;
   private MashupLiveBannerWidget mashupLiveBanner;
+  private EventBannerWidget eventBanner;
   private IconWidget restoreWidget;
   private IconWidget coverWidget;
   private ComponentWidget streamWidget;
@@ -204,6 +206,7 @@ public class ActivityListener implements Updatable {
     this.songContainer = null;
     this.songContent = null;
     this.mashupLiveBanner = null;
+    this.eventBanner = null;
     this.restoreWidget = null;
     this.coverWidget = null;
     this.streamWidget = null;
@@ -268,6 +271,9 @@ public class ActivityListener implements Updatable {
         Tooltip.text(Component.translatable("evilradio.widget.minimizePlayer", NamedTextColor.GRAY)));
     chrome.addEntry(closeButton);
     this.songContainer.addContent(chrome);
+
+    this.eventBanner = new EventBannerWidget(this.addon.eventService().getEventData());
+    this.eventBanner.addId("event-banner");
 
     this.mashupLiveBanner = new MashupLiveBannerWidget();
     this.mashupLiveBanner.addId("mashup-live-banner");
@@ -361,6 +367,8 @@ public class ActivityListener implements Updatable {
     player.addContent(volumeSlider);
 
     this.songContent.addContent(player);
+
+    this.songContainer.addContent(this.eventBanner);
     this.songContainer.addContent(this.mashupLiveBanner);
     this.songContainer.addContent(this.songContent);
 

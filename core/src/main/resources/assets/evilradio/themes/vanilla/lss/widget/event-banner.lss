@@ -1,0 +1,18 @@
+EventBanner {
+  top: 0;
+  height: 15;
+  width: 100%;
+  margin: 4 6 0 6;
+  background-color: var(--event-banner-background-color);
+}
+
+.event-text {
+  width: 97%;
+  alignment-x: center;
+  margin-top: 2;
+  max-lines: 1;
+  scroll-text: true;
+  scroll-mode: loop;
+  scroll-speed: 10.0;
+  scroll-gap: 25.0;
+}
