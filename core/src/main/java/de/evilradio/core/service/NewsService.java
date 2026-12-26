@@ -22,6 +22,7 @@ public class NewsService {
   }
 
   public void loadNews() {
+    this.categories.clear();
     Request.ofGson(JsonObject.class)
         .url(EvilConstants.API_NEWS)
         .async()
@@ -71,6 +72,19 @@ public class NewsService {
 
   public List<NewsEntry> news() {
     return news;
+  }
+
+  public List<NewsEntry> sortedNews(String category) {
+    if(category == null || category.equals("NONE")) return news;
+    List<NewsEntry> sorted = new ArrayList<>();
+    synchronized (this.news) {
+      for (NewsEntry newsEntry : this.news) {
+        if (newsEntry.category().equals(category)) {
+          sorted.add(newsEntry);
+        }
+      }
+    }
+    return sorted;
   }
 
   public List<String> categories() {

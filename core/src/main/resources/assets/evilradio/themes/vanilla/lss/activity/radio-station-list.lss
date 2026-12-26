@@ -458,29 +458,28 @@
   space-between-entries: 8;
 }
 
-.schedule-day-chips {
+.news-category-chips {
   width: 100%;
   height: 24;
   layout: spread;
 }
 
-.schedule-day-chip {
-  width: fit-content;
-  height: 22;
-  padding: 2 4 1 3;
-  max-lines: 2;
+.news-category-chip {
+  width: 60;
+  height: 15;
+  padding: 0 0 1 0;
+  max-lines: 1;
   overflow-strategy: clip;
 }
 
 /* Button-Text sitzt sonst zu weit oben */
-.schedule-day-chip .button-text {
-  margin: 6 0 0 0;
+.news-category-chip .button-text {
   left: 0;
   width: fit-content;
   text-align: center;
 }
 
-.schedule-day-chip.active {
+.news-category-chip.active {
   background-color: var(--accent-button-color) !important;
   border-color: var(--accent-button-color-border) !important;
 }
@@ -503,13 +502,6 @@
   width: 100%;
   height: fit-content;
   space-between-entries: 6;
-}
-
-.schedule-day-header {
-  width: 100%;
-  height: fit-content;
-  font-size: 0.75;
-  text-shadow: 1 1 2 rgba(0, 0, 0, 0.85);
 }
 
 .news-empty-box {

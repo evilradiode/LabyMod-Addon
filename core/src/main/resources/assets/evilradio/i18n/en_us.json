@@ -393,6 +393,10 @@
       "twitch": "Twitch",
       "twitchMessage": "We are also live on Twitch.",
       "twitchButtonHover": "Open stream"
+    },
+    "news": {
+      "empty": "No news found in this category",
+      "all": "All"
     }
   }
 }

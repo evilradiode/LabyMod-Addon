@@ -14,6 +14,7 @@ import de.evilradio.core.configuration.EvilRadioConfiguration;
 import de.evilradio.core.radio.AudioEqualizer;
 import de.evilradio.core.radio.AudioSpectrumAnalyzer;
 import de.evilradio.core.radio.RadioStream;
+import de.evilradio.core.service.NewsService.NewsEntry;
 import de.evilradio.core.service.ScheduleService;
 import de.evilradio.core.song.CurrentSong;
 import de.evilradio.core.song.CurrentSong.Show;
@@ -97,11 +98,13 @@ public class RadioStationListActivity extends SimpleActivity {
 
   private PickerTab activeTab = PickerTab.STATIONS;
   private int selectedScheduleDayIndex;
+  private String selectedNewsCategory;
 
   private VerticalListWidget<Widget> panelWidget;
   private DivWidget nowPlayingStrip;
   private ScrollWidget stationScroll;
   private HorizontalListWidget scheduleDayChips;
+  private HorizontalListWidget newsCategoryChips;
   private ScrollWidget scheduleScroll;
   private ScrollWidget newsScroll;
   private SliderWidget volumeSlider;
@@ -244,6 +247,7 @@ public class RadioStationListActivity extends SimpleActivity {
     this.coverProgressFill = null;
     this.equalizerWidget = null;
     this.scheduleDayChips = null;
+    this.newsCategoryChips = null;
     this.scheduleScroll = null;
     this.newsScroll = null;
 
@@ -543,15 +547,36 @@ public class RadioStationListActivity extends SimpleActivity {
   }
 
   private void buildNewsContent(VerticalListWidget<Widget> panel) {
+    this.newsCategoryChips = new HorizontalListWidget().addId("news-category-chips");
+    ButtonWidget resetChip = ButtonWidget.i18n("evilradio.news.all", () -> this.selectNewsCategory("NONE"))
+        .addId("news-category-chip");
+    if(this.selectedNewsCategory == null || this.selectedNewsCategory.equals("NONE")) {
+      resetChip.addId("active");
+    }
+    this.newsCategoryChips.addEntry(resetChip);
+    this.addon.newsService().categories().forEach(category -> {
+      ButtonWidget chip = ButtonWidget.text(
+              category,
+              () -> this.selectNewsCategory(category))
+          .addId("news-category-chip");
+      if (category.equals(this.selectedNewsCategory)) {
+        chip.addId("active");
+      }
+      this.newsCategoryChips.addEntry(chip);
+    });
+    panel.addChild(this.newsCategoryChips);
+
     VerticalListWidget<Widget> newsList = new VerticalListWidget<>().addId("news-list");
-    if (this.addon.newsService().news().isEmpty()) {
+
+    List<NewsEntry> sortedNews = this.addon.newsService().sortedNews(this.selectedNewsCategory);
+    if (sortedNews.isEmpty()) {
       DivWidget loadingBox = new DivWidget().addId("news-empty-box");
       loadingBox.addChild(ComponentWidget.component(
-              Component.translatable("evilradio.news.noNewsFound").color(NamedTextColor.GRAY))
+              Component.translatable("evilradio.news.empty").color(NamedTextColor.GRAY))
           .addId("news-empty"));
       newsList.addChild(loadingBox);
     } else {
-        this.addon.newsService().news().forEach(newsEntry -> newsList.addChild(new NewsRowWidget(newsEntry)));
+        this.addon.newsService().sortedNews(this.selectedNewsCategory).forEach(newsEntry -> newsList.addChild(new NewsRowWidget(newsEntry)));
     }
 
     this.newsScroll = new ScrollWidget(newsList).addId("news-scroll");
@@ -604,6 +629,11 @@ public class RadioStationListActivity extends SimpleActivity {
       return;
     }
     this.selectedScheduleDayIndex = dayIndex;
+    this.reload();
+  }
+
+  private void selectNewsCategory(String category) {
+    this.selectedNewsCategory = category;
     this.reload();
   }
 

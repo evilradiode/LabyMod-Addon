@@ -390,6 +390,10 @@
       "twitch": "Twitch",
       "twitchMessage": "Wir sind auch live auf Twitch.",
       "twitchButtonHover": "Stream öffnen"
+    },
+    "news": {
+      "empty": "Keine Nachrichten in dieser Kategorie gefunden",
+      "all": "Alle"
     }
   }
 }
