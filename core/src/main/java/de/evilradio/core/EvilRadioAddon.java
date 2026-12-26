@@ -251,7 +251,7 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
    * User-Agent für Evil-Radio-API-Calls inkl. Addon-Version.
    */
   public String apiUserAgent() {
-    return "EvilRadio LabyMod 4 Addon/" + this.addonVersion();
+    return "Evil-Radio Laby Client Addon/" + this.addonVersion();
   }
 
   /**
