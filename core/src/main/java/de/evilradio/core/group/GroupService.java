@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public class GroupService {
 
-  private EvilRadioAddon addon;
+  private final EvilRadioAddon addon;
 
   private static Map<String, Group> groups = new HashMap<>();
   private static Map<UUID, Group> users = new HashMap<>();
@@ -28,7 +28,7 @@ public class GroupService {
         .async()
         .connectTimeout(5000)
         .readTimeout(5000)
-        .addHeader("User-Agent", addon.apiUserAgent())
+        .addHeader("User-Agent", this.addon.apiUserAgent())
         .execute(response -> {
           if(response.hasException()) {
             this.addon.logger().error("Failed to load groups", response.exception());
