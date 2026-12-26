@@ -27,9 +27,7 @@ public class NewsService {
         .async()
         .connectTimeout(5000)
         .readTimeout(5000)
-        .addHeader("User-Agent", this.addon.apiUserAgent())
-        .addHeader("X-Addon-Version", this.addon.addonVersion())
-        .addHeader("X-Minecraft-Version", this.addon.labyAPI().minecraft().getVersion())
+        .userAgent(this.addon.apiUserAgent())
         .execute(response -> {
           if (response.hasException()) {
             logging.error("Failed to load streams", response.exception());
