@@ -2,8 +2,8 @@ package de.evilradio.core.group;
 
 import com.google.gson.JsonObject;
 import de.evilradio.core.EvilConstants;
+import de.evilradio.core.EvilRadioAddon;
 import net.labymod.api.util.io.web.request.Request;
-import net.labymod.api.util.logging.Logging;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -11,10 +11,14 @@ import java.util.UUID;
 
 public class GroupService {
 
-  private final Logging logging = Logging.create("EvilRadioAddon-GroupService");
+  private EvilRadioAddon addon;
 
   private static Map<String, Group> groups = new HashMap<>();
   private static Map<UUID, Group> users = new HashMap<>();
+
+  public GroupService(EvilRadioAddon addon) {
+    this.addon = addon;
+  }
 
   public void loadGroups() {
     groups.clear();
@@ -24,10 +28,10 @@ public class GroupService {
         .async()
         .connectTimeout(5000)
         .readTimeout(5000)
-        .addHeader("User-Agent", "EvilRadio LabyMod 4 Addon")
+        .addHeader("User-Agent", addon.apiUserAgent())
         .execute(response -> {
           if(response.hasException()) {
-            this.logging.error("Failed to load groups", response.exception());
+            this.addon.logger().error("Failed to load groups", response.exception());
             return;
           }
           JsonObject object = response.get();

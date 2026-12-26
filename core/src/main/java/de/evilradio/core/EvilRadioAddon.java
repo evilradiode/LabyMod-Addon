@@ -44,6 +44,7 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
   private CurrentSongService currentSongService;
   private ScheduleService scheduleService;
   private NewsService newsService;
+  private GroupService groupService;
 
   private CurrentSongHudWidget currentSongHudWidget;
   private ActivityListener activityListener;
@@ -100,7 +101,8 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
 
     this.sharingController = new RadioStreamSharingController(this);
 
-    new GroupService().loadGroups();
+    this.groupService = new GroupService(this);
+    this.groupService.loadGroups();
 
     // Event-Bus registrieren für Event-Handler
     this.labyAPI().eventBus().registerListener(new GameListener(this));
