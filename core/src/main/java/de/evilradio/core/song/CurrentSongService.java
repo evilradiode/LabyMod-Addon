@@ -477,14 +477,8 @@ public class CurrentSongService {
       callback.accept(null);
       return;
     }
-    String uuid = this.addon.labyAPI().getUniqueId().toString();
-    String url = EvilConstants.API_RADIO_INFO
-        + URLEncoder.encode(streamName, StandardCharsets.UTF_8)
-        + "&uuid="
-        + URLEncoder.encode(uuid, StandardCharsets.UTF_8);
-
     Request.ofGson(JsonObject.class)
-        .url(url)
+        .url(EvilConstants.API_RADIO_INFO + URLEncoder.encode(streamName, StandardCharsets.UTF_8))
         .async()
         .connectTimeout(5000)
         .readTimeout(5000)
@@ -765,13 +759,8 @@ public class CurrentSongService {
       callback.accept(null);
       return;
     }
-    String uuid = this.addon.labyAPI().getUniqueId().toString();
-    String url = EvilConstants.API_RADIO_INFO
-        + URLEncoder.encode(streamName, StandardCharsets.UTF_8)
-        + "&uuid="
-        + URLEncoder.encode(uuid, StandardCharsets.UTF_8);
     Request.ofGson(JsonObject.class)
-        .url(url)
+        .url(EvilConstants.API_RADIO_INFO + URLEncoder.encode(streamName, StandardCharsets.UTF_8))
         .async()
         .connectTimeout(5000)
         .readTimeout(5000)
