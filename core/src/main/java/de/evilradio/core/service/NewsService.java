@@ -30,7 +30,7 @@ public class NewsService {
         .userAgent(this.addon.apiUserAgent())
         .execute(response -> {
           if (response.hasException()) {
-            logging.error("Failed to load streams", response.exception());
+            logging.error("Failed to load news", response.exception());
             return;
           }
           JsonObject object = response.get();
