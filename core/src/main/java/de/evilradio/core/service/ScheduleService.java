@@ -199,7 +199,6 @@ public class ScheduleService {
         .connectTimeout(5000)
         .readTimeout(5000)
         .userAgent(this.addon.apiUserAgent())
-        .addHeader("X-Addon-Version", this.addon.addonVersion())
         .execute(response -> {
           if (response.hasException() || response.getStatusCode() != 200) {
             this.logging.error(
@@ -227,7 +226,6 @@ public class ScheduleService {
         .connectTimeout(5000)
         .readTimeout(5000)
         .userAgent(this.addon.apiUserAgent())
-        .addHeader("X-Addon-Version", this.addon.addonVersion())
         .execute(response -> {
           if (response.hasException() || response.getStatusCode() != 200) {
             this.logging.error(
