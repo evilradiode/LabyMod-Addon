@@ -220,6 +220,10 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
     return newsService;
   }
 
+  public GroupService groupService() {
+    return groupService;
+  }
+
   public RadioStreamSharingController sharingController() {
     return sharingController;
   }
