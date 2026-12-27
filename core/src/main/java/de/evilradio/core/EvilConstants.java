@@ -7,7 +7,6 @@ public class EvilConstants {
   public static final String API_RADIO_INFO = API_BASE_URL + "/?radioInfo=";
   public static final String API_NEWS = API_BASE_URL + "/news";
   public static final String API_DATA = API_BASE_URL + "/data";
-  public static final String AZURACAST_NOW_PLAYING_URL = "https://broadcast.evil-radio.de/api/nowplaying";
   public static final String SCHEDULE_ENDPOINT = API_BASE_URL + "/sp";
   public static final String SCHEDULE_API_URL = API_BASE_URL + "/sp?opt=sendeplan";
 
@@ -19,10 +18,6 @@ public class EvilConstants {
   public static final String DISCORD_URL = BASE_URL + "/discord";
   public static final String TIKTOK_URL = "https://tiktok.com/@evilradio";
   public static final String YOUTUBE_URL = "https://youtube.com/channel/UCX4tEK8lov9tB3e82rdnk6w";
-
-
-  public static final String AD_BREAK_MARKER = "START_AD_BREAK";
-
 
   public static class HudWidgetVariables {
 

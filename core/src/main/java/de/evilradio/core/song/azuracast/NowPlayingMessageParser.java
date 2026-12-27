@@ -12,6 +12,9 @@ import java.util.Optional;
 
 /**
  * Parst AzuraCast-/Centrifugo-Now-Playing-Nachrichten.
+ * <p>
+ * Die WS-Daten dienen nur als Songwechsel-Trigger (Song-ID/Titel, Sender, Startzeit) –
+ * angezeigt wird ausschließlich, was die Evil-Radio-API ({@code radioInfo}) liefert.
  */
 public final class NowPlayingMessageParser {
 
@@ -38,14 +41,12 @@ public final class NowPlayingMessageParser {
   }
 
   public static Optional<ParsedPublication> extractPublication(JsonObject message) {
-    List<ParsedPublication> all = extractAllPublications(message);
-    return latestPublication(all);
+    return latestPublication(extractAllPublications(message));
   }
 
   /**
    * Bei {@code recover:true} liefert Centrifugo die History älteste zuerst.
-   * Die erste Publication ist oft ein schon fertiger Track (HUD bleibt bei Ende/Ende
-   * stehen), deshalb die zeitlich neueste nehmen.
+   * Die erste Publication ist oft ein schon fertiger Track, deshalb die zeitlich neueste nehmen.
    */
   static Optional<ParsedPublication> latestPublication(List<ParsedPublication> publications) {
     if (publications == null || publications.isEmpty()) {
@@ -137,20 +138,17 @@ public final class NowPlayingMessageParser {
           var publications = sub.getAsJsonArray("publications");
           for (int i = 0; i < publications.size(); i++) {
             parsePublicationElement(channel, publications.get(i))
-                .ifPresent(snapshot -> result.add(ParsedPublication.of(channel, snapshot)));
+                .ifPresent(song -> result.add(new ParsedPublication(channel, song)));
           }
         }
       }
       if (result.isEmpty() && connect.has("data") && connect.get("data").isJsonArray()) {
         var data = connect.getAsJsonArray("data");
         for (int i = 0; i < data.size(); i++) {
-          Optional<NowPlayingSnapshot> snapshot = parsePublicationElement(null, data.get(i));
-          if (snapshot.isEmpty()) {
-            continue;
-          }
-          String shortcode = snapshot.get().current().getStationShortcode();
-          String channel = shortcode == null ? null : "station:" + shortcode;
-          result.add(ParsedPublication.of(channel, snapshot.get()));
+          parsePublicationElement(null, data.get(i)).ifPresent(song -> {
+            String shortcode = song.getStationShortcode();
+            result.add(new ParsedPublication(shortcode == null ? null : "station:" + shortcode, song));
+          });
         }
       }
       // recover:true sendet die History – nur den noch laufenden / neuesten Track pro Sender.
@@ -162,134 +160,13 @@ public final class NowPlayingMessageParser {
           ? message.get("channel").getAsString()
           : null;
       parsePublicationElement(channel, message.get("pub"))
-          .ifPresent(snapshot -> result.add(ParsedPublication.of(channel, snapshot)));
+          .ifPresent(song -> result.add(new ParsedPublication(channel, song)));
     }
 
     return result;
   }
 
-  public static Optional<CurrentSong> parseNowPlayingPayload(JsonObject npRoot) {
-    return parseNowPlayingPayload(npRoot, System.currentTimeMillis());
-  }
-
-  public static Optional<CurrentSong> parseNowPlayingPayload(JsonObject npRoot, long receivedAt) {
-    return parseNowPlayingSnapshot(npRoot, receivedAt).map(NowPlayingSnapshot::current);
-  }
-
-  /**
-   * Parst den aktuell laufenden Song sowie – sofern vorhanden – den zuletzt und den als nächstes
-   * gespielten Song aus einer AzuraCast-Now-Playing-Payload.
-   */
-  public static Optional<NowPlayingSnapshot> parseNowPlayingSnapshot(JsonObject npRoot) {
-    return parseNowPlayingSnapshot(npRoot, System.currentTimeMillis());
-  }
-
-  public static Optional<NowPlayingSnapshot> parseNowPlayingSnapshot(JsonObject npRoot, long receivedAt) {
-    if (npRoot == null) {
-      return Optional.empty();
-    }
-
-    JsonObject np = npRoot;
-    if (npRoot.has("np") && npRoot.get("np").isJsonObject()) {
-      np = npRoot.getAsJsonObject("np");
-    }
-
-    int stationId = 0;
-    String stationName = null;
-    String stationShortcode = null;
-    if (np.has("station") && np.get("station").isJsonObject()) {
-      JsonObject station = np.getAsJsonObject("station");
-      if (station.has("id") && station.get("id").isJsonPrimitive()) {
-        stationId = station.get("id").getAsInt();
-      }
-      stationName = textOrNull(station, "name");
-      stationShortcode = textOrNull(station, "shortcode");
-    }
-
-    // Sendungsdaten (OnAir/Twitch/DJ/Wunschbox) kommen ausschließlich aus radioInfo –
-    // live/streamer_name aus AzuraCast werden bewusst ignoriert.
-    JsonObject nowPlaying = np.has("now_playing") && np.get("now_playing").isJsonObject()
-        ? np.getAsJsonObject("now_playing")
-        : null;
-    if (nowPlaying == null) {
-      return Optional.empty();
-    }
-
-    Optional<CurrentSong> current = parseSongEntry(
-        nowPlaying, stationId, stationName, stationShortcode, receivedAt);
-    if (current.isEmpty()) {
-      return Optional.empty();
-    }
-
-    CurrentSong previous = null;
-    if (np.has("song_history") && np.get("song_history").isJsonArray()) {
-      var history = np.getAsJsonArray("song_history");
-      // AzuraCast liefert die zuletzt gespielten Songs zuerst.
-      // Werbung (START_AD_BREAK) überspringen – „Vorheriger Song“ soll ein echter Track sein.
-      for (int i = 0; i < history.size(); i++) {
-        if (!history.get(i).isJsonObject()) {
-          continue;
-        }
-        CurrentSong candidate = parseSongEntry(history.get(i).getAsJsonObject(),
-            stationId, stationName, stationShortcode, receivedAt).orElse(null);
-        if (candidate != null && candidate.isUsableAsPreviousSong()) {
-          previous = candidate;
-          break;
-        }
-      }
-    }
-
-    return Optional.of(new NowPlayingSnapshot(current.get(), previous));
-  }
-
-  private static Optional<CurrentSong> parseSongEntry(
-      JsonObject entry,
-      int stationId,
-      String stationName,
-      String stationShortcode,
-      long receivedAt
-  ) {
-    if (entry == null || !entry.has("song") || !entry.get("song").isJsonObject()) {
-      return Optional.empty();
-    }
-
-    JsonObject song = entry.getAsJsonObject("song");
-    String title = textOrEmpty(song, "title");
-    if (title.isBlank()) {
-      title = textOrEmpty(song, "text");
-    }
-    if (title.isBlank()) {
-      return Optional.empty();
-    }
-
-    String artist = textOrEmpty(song, "artist");
-    String art = textOrNull(song, "art");
-    String songId = textOrNull(song, "id");
-
-    long playedAt = longOrZero(entry, "played_at");
-    long duration = Math.round(doubleOrZero(entry, "duration"));
-    long elapsed = Math.round(doubleOrZero(entry, "elapsed"));
-    // Absolute Startzeit rekonstruieren, falls AzuraCast kein played_at liefert
-    if (playedAt <= 0L && elapsed >= 0L && receivedAt > 0L) {
-      playedAt = (receivedAt / 1000L) - elapsed;
-    }
-
-    return Optional.of(new CurrentSong(
-        stationId,
-        stationName,
-        stationShortcode,
-        title,
-        artist,
-        art,
-        songId,
-        playedAt,
-        duration,
-        elapsed,
-        receivedAt
-    ));
-  }
-
-  private static Optional<NowPlayingSnapshot> parsePublicationElement(String channel, JsonElement element) {
+  private static Optional<CurrentSong> parsePublicationElement(String channel, JsonElement element) {
     if (element == null || !element.isJsonObject()) {
       return Optional.empty();
     }
@@ -299,30 +176,74 @@ public final class NowPlayingMessageParser {
       data = publication.getAsJsonObject("data");
     }
 
-    Optional<NowPlayingSnapshot> snapshot = parseNowPlayingSnapshot(data);
-    if (snapshot.isEmpty()) {
+    Optional<CurrentSong> song = parseNowPlaying(data, System.currentTimeMillis());
+    if (song.isPresent()
+        && (song.get().getStationShortcode() == null || song.get().getStationShortcode().isBlank())
+        && channel != null
+        && channel.startsWith("station:")) {
+      return Optional.of(song.get().withStationShortcode(channel.substring("station:".length())));
+    }
+    return song;
+  }
+
+  /**
+   * Aktuell laufender Song ({@code now_playing}) aus einer AzuraCast-Now-Playing-Payload.
+   */
+  private static Optional<CurrentSong> parseNowPlaying(JsonObject npRoot, long receivedAt) {
+    if (npRoot == null) {
       return Optional.empty();
     }
 
-    NowPlayingSnapshot parsed = snapshot.get();
-    CurrentSong current = parsed.current();
-    if ((current.getStationShortcode() == null || current.getStationShortcode().isBlank())
-        && channel != null
-        && channel.startsWith("station:")) {
-      String shortcode = channel.substring("station:".length());
-      return Optional.of(new NowPlayingSnapshot(
-          withShortcode(current, shortcode),
-          withShortcode(parsed.previous(), shortcode)
-      ));
+    JsonObject np = npRoot;
+    if (npRoot.has("np") && npRoot.get("np").isJsonObject()) {
+      np = npRoot.getAsJsonObject("np");
     }
-    return snapshot;
-  }
 
-  private static CurrentSong withShortcode(CurrentSong song, String shortcode) {
-    if (song == null) {
-      return null;
+    String stationName = null;
+    String stationShortcode = null;
+    if (np.has("station") && np.get("station").isJsonObject()) {
+      JsonObject station = np.getAsJsonObject("station");
+      stationName = textOrNull(station, "name");
+      stationShortcode = textOrNull(station, "shortcode");
     }
-    return song.withStationShortcode(shortcode);
+
+    JsonObject nowPlaying = np.has("now_playing") && np.get("now_playing").isJsonObject()
+        ? np.getAsJsonObject("now_playing")
+        : null;
+    if (nowPlaying == null || !nowPlaying.has("song") || !nowPlaying.get("song").isJsonObject()) {
+      return Optional.empty();
+    }
+
+    JsonObject song = nowPlaying.getAsJsonObject("song");
+    String title = textOrEmpty(song, "title");
+    if (title.isBlank()) {
+      title = textOrEmpty(song, "text");
+    }
+    if (title.isBlank()) {
+      return Optional.empty();
+    }
+
+    long playedAt = longOrZero(nowPlaying, "played_at");
+    long duration = Math.round(doubleOrZero(nowPlaying, "duration"));
+    long elapsed = Math.round(doubleOrZero(nowPlaying, "elapsed"));
+    // Absolute Startzeit rekonstruieren, falls AzuraCast kein played_at liefert
+    if (playedAt <= 0L && elapsed >= 0L && receivedAt > 0L) {
+      playedAt = (receivedAt / 1000L) - elapsed;
+    }
+
+    return Optional.of(new CurrentSong(
+        stationName,
+        stationShortcode,
+        title,
+        textOrEmpty(song, "artist"),
+        textOrNull(song, "art"),
+        textOrNull(song, "id"),
+        playedAt,
+        duration,
+        elapsed,
+        receivedAt,
+        false
+    ));
   }
 
   private static String textOrEmpty(JsonObject object, String key) {
@@ -368,22 +289,7 @@ public final class NowPlayingMessageParser {
     }
   }
 
-  public record ParsedPublication(
-      String channel,
-      CurrentSong song,
-      CurrentSong previousSong
-  ) {
-
-    static ParsedPublication of(String channel, NowPlayingSnapshot snapshot) {
-      return new ParsedPublication(
-          channel, snapshot.current(), snapshot.previous());
-    }
-  }
-
-  /**
-   * Momentaufnahme mit aktuellem, zuletzt und als nächstes gespieltem Song. {@code previous} und
-   * {@code next} können {@code null} sein, wenn die Payload keine entsprechenden Daten enthält.
-   */
-  public record NowPlayingSnapshot(CurrentSong current, CurrentSong previous) {
+  /** Eine WS-Publication: Kanal ({@code station:<shortcode>}) + gemeldeter Song. */
+  public record ParsedPublication(String channel, CurrentSong song) {
   }
 }

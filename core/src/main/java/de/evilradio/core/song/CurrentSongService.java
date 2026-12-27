@@ -1,21 +1,14 @@
 package de.evilradio.core.song;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.evilradio.core.EvilConstants;
 import de.evilradio.core.EvilRadioAddon;
 import de.evilradio.core.hudwidget.CurrentSongHudWidget;
 import de.evilradio.core.radio.RadioStream;
 import de.evilradio.core.song.artwork.ArtworkCache;
 import de.evilradio.core.song.azuracast.AzuraCastNowPlayingService;
-import de.evilradio.core.song.azuracast.NowPlayingMessageParser;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -24,11 +17,8 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -61,11 +51,12 @@ public class CurrentSongService {
   private final AtomicReference<String> currentStreamName = new AtomicReference<>();
   private final ArtworkCache artworkCache = new ArtworkCache(32);
   private final AzuraCastNowPlayingService nowPlayingService = new AzuraCastNowPlayingService();
-  private final HttpClient httpClient = HttpClient.newBuilder()
-      .connectTimeout(Duration.ofSeconds(8))
-      .build();
   private final AtomicLong lastShowStatusFetchAt = new AtomicLong(0L);
   private final AtomicLong lastStuckRefreshAt = new AtomicLong(0L);
+  /** Verwirft veraltete radioInfo-Antworten (Senderwechsel / neuerer Songwechsel). */
+  private final AtomicLong apiRequestGeneration = new AtomicLong(0L);
+  /** Identität des letzten WS-Songwechsels, damit nur echte Wechsel einen API-Call auslösen. */
+  private final AtomicReference<String> lastTriggerKey = new AtomicReference<>();
   /** Pro Sender: letztes radioInfo-true für OnAir/Twitch-Grace. */
   private final ConcurrentHashMap<String, LiveGrace> liveGraceByStation = new ConcurrentHashMap<>();
 
@@ -75,8 +66,8 @@ public class CurrentSongService {
 
   public CurrentSongService(EvilRadioAddon addon) {
     this.addon = addon;
-    this.nowPlayingService.setSongListener(this::onNowPlayingSong);
-    this.nowPlayingService.setPreviousSongListener(this::onPreviousSong);
+    // WS ist nur Trigger – Song, Verlauf und Sendung kommen aus radioInfo.
+    this.nowPlayingService.setSongListener(this::onNowPlayingTrigger);
     this.nowPlayingService.setStateListener(this::onConnectionState);
   }
 
@@ -128,6 +119,8 @@ public class CurrentSongService {
     this.connectionState.set(AzuraCastNowPlayingService.NowPlayingConnectionState.LOADING);
     this.lastShowStatusFetchAt.set(0L);
     this.lastStuckRefreshAt.set(0L);
+    this.lastTriggerKey.set(null);
+    this.apiRequestGeneration.incrementAndGet();
 
     this.addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
     this.nowPlayingService.switchStation(shortcode);
@@ -143,36 +136,149 @@ public class CurrentSongService {
   }
 
   /**
-   * Zeigt die nächste gültige WS-Now-Playing-Nachricht als „Sender gewählt“-Toast
-   * (statt eines separaten REST-Abrufs).
+   * Zeigt den nächsten aus radioInfo geladenen Song als „Sender gewählt“-Toast.
    */
   public void armStreamSelectedNotification() {
     this.pendingStreamSelectedNotification.set(true);
   }
 
-  private void onNowPlayingSong(CurrentSong song) {
-    if (song == null || !song.isValid()) {
+  /**
+   * WebSocket-Trigger: Der AzuraCast-WS meldet nur, dass sich der Song geändert hat. Alle
+   * angezeigten Daten (Titel, Interpret, Cover, {@code startedAt}, {@code duration}, Verlauf,
+   * Sendung) kommen ausschließlich aus der Evil-Radio-API ({@code radioInfo}).
+   */
+  private void onNowPlayingTrigger(CurrentSong wsSong) {
+    if (wsSong == null || !wsSong.isValid()) {
       return;
     }
-
     String activeShortcode = this.currentShortcode.get();
     if (activeShortcode == null) {
       return;
     }
-    if (song.getStationShortcode() != null && !activeShortcode.equals(song.getStationShortcode())) {
+    if (wsSong.getStationShortcode() != null && !activeShortcode.equals(wsSong.getStationShortcode())) {
       return;
     }
 
-    CurrentSong previous = this.currentSong.get();
-    if (isStaleRecoveredSong(previous, song)) {
+    String key = triggerKey(wsSong);
+    String previousKey = this.lastTriggerKey.getAndSet(key);
+    if (!key.equals(previousKey)) {
+      // Echter Songwechsel → neue Request-Generation (ältere Antworten verwerfen)
+      this.loadSongFromApi(this.apiRequestGeneration.incrementAndGet());
       return;
     }
+
+    // Gleicher Song: nur nachladen, wenn noch nichts angezeigt wird oder Heartbeat fällig ist.
+    boolean missing = this.currentSong.get() == null;
+    long sinceLastFetch = System.currentTimeMillis() - this.lastShowStatusFetchAt.get();
+    if (missing ? sinceLastFetch >= SHOW_STATUS_MIN_INTERVAL_MS : shouldHeartbeatShowStatus()) {
+      this.loadSongFromApi(this.apiRequestGeneration.get());
+    }
+  }
+
+  /** Song-Identität einer WS-Nachricht – nur zur Erkennung eines Songwechsels. */
+  public static String triggerKey(CurrentSong wsSong) {
+    if (wsSong.getSongId() != null && !wsSong.getSongId().isBlank()) {
+      return "id:" + wsSong.getSongId();
+    }
+    return "t:" + wsSong.getTitle() + "|" + wsSong.getArtist();
+  }
+
+  /**
+   * Lädt aktuellen Song + Verlauf + Sendung aus radioInfo und übernimmt sie.
+   *
+   * @param generation Request-Generation; veraltete Antworten werden verworfen
+   */
+  private void loadSongFromApi(long generation) {
+    String streamName = this.resolveStreamName();
+    if (streamName == null) {
+      return;
+    }
+
+    this.lastShowStatusFetchAt.set(System.currentTimeMillis());
+    final String expectedShortcode = this.currentShortcode.get();
+    this.fetchRadioInfo(streamName, object -> {
+      if (generation != this.apiRequestGeneration.get()
+          || !Objects.equals(expectedShortcode, this.currentShortcode.get())) {
+        return;
+      }
+      if (object == null) {
+        this.logging.warn("radioInfo for " + streamName + " unavailable");
+        return;
+      }
+      CurrentSong apiSong = parseApiSong(jsonObject(object, "current"), expectedShortcode, streamName);
+      if (apiSong == null || !apiSong.isValid()) {
+        return;
+      }
+      this.applySong(
+          apiSong,
+          parseApiPreviousSong(object, expectedShortcode, streamName),
+          parseShowStatus(object, streamName));
+    });
+  }
+
+  private String resolveStreamName() {
+    String streamName = this.currentStreamName.get();
+    if (streamName == null || streamName.isBlank()) {
+      RadioStream stream = this.addon.radioManager() == null
+          ? null
+          : this.addon.radioManager().getCurrentStream();
+      streamName = stream == null ? null : stream.getName();
+    }
+    return streamName == null || streamName.isBlank() ? null : streamName;
+  }
+
+  /**
+   * Lädt den aktuellen Song eines beliebigen Senders aus radioInfo (z. B. für den Sender-Picker).
+   * Callback {@code null} bei Fehler.
+   */
+  public void fetchStationSong(RadioStream stream, Consumer<CurrentSong> callback) {
+    if (stream == null || stream.getName() == null || stream.getName().isBlank()) {
+      callback.accept(null);
+      return;
+    }
+    String streamName = stream.getName();
+    String shortcode = stream.getAzuraCastShortcode();
+    this.fetchRadioInfo(streamName, object -> {
+      if (object == null) {
+        callback.accept(null);
+        return;
+      }
+      CurrentSong song = parseApiSong(jsonObject(object, "current"), shortcode, streamName);
+      callback.accept(song == null || !song.isValid()
+          ? null
+          : song.withShow(toShow(parseShowStatus(object, streamName))));
+    });
+  }
+
+  /**
+   * Übernimmt einen Song aus radioInfo inkl. Sendung, Verlauf, Artwork-Cache und
+   * Benachrichtigungen.
+   *
+   * @param previousSong erster echter Eintrag aus {@code lastSongs}, darf {@code null} sein
+   * @param rawShow      Sendungsdaten aus radioInfo
+   */
+  private void applySong(CurrentSong song, CurrentSong previousSong, ShowStatus rawShow) {
+    if (song == null || !song.isValid()) {
+      return;
+    }
+    String activeShortcode = this.currentShortcode.get();
+    if (activeShortcode == null) {
+      return;
+    }
+
+    CurrentSong.Show info = toShow(this.applyLiveGrace(this.currentStreamName.get(), rawShow));
+    CurrentSong.Show previousInfo = this.currentShow.getAndSet(info);
+    // Während OnAir bzw. direkt nach Sendungsende keinen „Vorherigen Song“ (Live-Müll/Autopilot)
+    if (info.onAir() || previousInfo.onAir()) {
+      this.previousSong.set(null);
+    }
+
+    CurrentSong previous = this.currentSong.get();
     boolean songChanged = isSongIdentityChanged(previous, song);
     boolean streamSelectedToast = Boolean.TRUE.equals(
         this.pendingStreamSelectedNotification.getAndSet(false));
 
-    // Sendungsdaten kommen nicht aus dem WS – letzten radioInfo-Stand anhängen.
-    song = song.withShow(this.currentShow.get());
+    song = song.withShow(info);
 
     String cacheKey = ArtworkCache.key(activeShortcode, song.getSongId(), song.getImageUrl());
     long artworkGeneration = this.artworkCache.currentGeneration();
@@ -186,13 +292,11 @@ public class CurrentSongService {
     }
     this.addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
 
+    this.onPreviousSong(previousSong);
+
     this.artworkCache.applyIfCurrent(artworkGeneration, song.getImageUrl(), url -> {
       // Cover-URL ist bereits im Snapshot; Generation verhindert spätere Alt-Downloads
     });
-
-    if (!song.isAdBreak() && (songChanged || shouldHeartbeatShowStatus())) {
-      this.refreshShowStatusFromApi();
-    }
 
     if (streamSelectedToast) {
       if (song.isAdBreak()) {
@@ -219,17 +323,6 @@ public class CurrentSongService {
     }
   }
 
-  /**
-   * Nach WS-Reconnect mit Recover-History kann ein bereits beendeter Track als
-   * „aktuell“ ankommen. Den nicht über einen noch laufenden Song legen.
-   */
-  private static boolean isStaleRecoveredSong(CurrentSong current, CurrentSong incoming) {
-    if (current == null || !isElapsedToEnd(incoming)) {
-      return false;
-    }
-    return isSongIdentityChanged(current, incoming) && !isElapsedToEnd(current);
-  }
-
   private static boolean isElapsedToEnd(CurrentSong song) {
     return song != null
         && song.hasKnownDuration()
@@ -237,8 +330,8 @@ public class CurrentSongService {
   }
 
   /**
-   * Wenn der lokale Fortschritt am Ende klebt (typisch nach WS-Recover ohne Live-Pub),
-   * aktuellen Song per AzuraCast-REST nachladen – unabhängig vom Picker.
+   * Wenn der lokale Fortschritt am Ende klebt (z. B. WS-Wechsel verpasst),
+   * aktuellen Song aus radioInfo nachladen – unabhängig vom Picker.
    */
   public void refreshIfStuckAtEnd() {
     if (this.addon.radioManager() == null || !this.addon.radioManager().isPlaying()) {
@@ -254,29 +347,12 @@ public class CurrentSongService {
     }
     this.lastStuckRefreshAt.set(now);
 
-    final String expectedShortcode = this.currentShortcode.get();
+    String expectedShortcode = this.currentShortcode.get();
     if (expectedShortcode == null || expectedShortcode.isBlank()) {
       return;
     }
-    this.fetchAllNowPlaying(songs -> {
-      if (songs == null || songs.isEmpty()) {
-        return;
-      }
-      CurrentSong fresh = songs.get(expectedShortcode);
-      if (fresh == null) {
-        for (Map.Entry<String, CurrentSong> entry : songs.entrySet()) {
-          if (expectedShortcode.equalsIgnoreCase(entry.getKey())) {
-            fresh = entry.getValue();
-            break;
-          }
-        }
-      }
-      if (fresh == null || !fresh.isValid()) {
-        return;
-      }
-      CurrentSong apply = fresh;
-      this.addon.labyAPI().minecraft().executeOnRenderThread(() -> this.onNowPlayingSong(apply));
-    });
+    // Aktuelle Generation (kein Bump), damit ein laufender Songwechsel-Abruf nicht verworfen wird.
+    this.loadSongFromApi(this.apiRequestGeneration.get());
   }
 
   private static boolean isSongIdentityChanged(CurrentSong previous, CurrentSong next) {
@@ -297,62 +373,94 @@ public class CurrentSongService {
   }
 
   /**
-   * Lädt OnAir/Twitch von der Evil-Radio-API (Presence inkl. uuid + User-Agent/Version).
+   * Song aus einem radioInfo-Eintrag ({@code current} bzw. {@code lastSongs[i]}):
+   * {@code title}, {@code artist}, {@code image}, {@code startedAt}, {@code duration},
+   * {@code advertisement}.
+   *
+   * @param shortcode   AzuraCast-Shortcode des Senders, darf {@code null} sein
+   * @param stationName Sendername ({@code radioInfo}-Name), darf {@code null} sein
    */
-  private void refreshShowStatusFromApi() {
-    String streamName = this.currentStreamName.get();
-    if (streamName == null || streamName.isBlank()) {
-      RadioStream stream = this.addon.radioManager() == null
-          ? null
-          : this.addon.radioManager().getCurrentStream();
-      streamName = stream == null ? null : stream.getName();
+  private static CurrentSong parseApiSong(JsonObject entry, String shortcode, String stationName) {
+    if (entry == null) {
+      return null;
     }
-    if (streamName == null || streamName.isBlank()) {
-      return;
+    String title = jsonString(entry, "title");
+    String artist = jsonString(entry, "artist");
+    boolean advertisement = jsonBoolean(entry, "advertisement");
+    if ((title == null || title.isBlank()) && !advertisement) {
+      return null;
     }
-
+    long startedAt = jsonLong(entry, "startedAt");
+    long duration = jsonLong(entry, "duration");
     long now = System.currentTimeMillis();
-    long last = this.lastShowStatusFetchAt.get();
-    if (last > 0L && now - last < SHOW_STATUS_MIN_INTERVAL_MS) {
-      return;
-    }
-    this.lastShowStatusFetchAt.set(now);
-
-    final String station = streamName;
-    final String expectedShortcode = this.currentShortcode.get();
-    fetchShowStatus(station, show -> {
-      if (show == null) {
-        return;
-      }
-      String activeShortcode = this.currentShortcode.get();
-      if (expectedShortcode != null && activeShortcode != null
-          && !expectedShortcode.equals(activeShortcode)) {
-        return;
-      }
-      applyShowStatus(show);
-    });
+    long elapsed = startedAt > 0L ? Math.max(0L, now / 1000L - toUnixSeconds(startedAt)) : 0L;
+    return new CurrentSong(
+        stationName,
+        shortcode,
+        title,
+        artist,
+        jsonString(entry, "image"),
+        null,
+        startedAt,
+        duration,
+        elapsed,
+        now,
+        advertisement);
   }
 
-  private void applyShowStatus(ShowStatus show) {
-    ShowStatus effective = this.applyLiveGrace(this.currentStreamName.get(), show);
-    CurrentSong.Show info = toShow(effective);
-    CurrentSong.Show previousInfo = this.currentShow.getAndSet(info);
+  private static long toUnixSeconds(long value) {
+    return value >= 1_000_000_000_000L ? value / 1000L : value;
+  }
 
-    boolean changed = false;
-    // Während OnAir bzw. direkt nach Sendungsende keinen „Vorherigen Song“ (Live-Müll/Autopilot)
-    if ((info.onAir() || previousInfo.onAir()) && this.previousSong.getAndSet(null) != null) {
-      changed = true;
+  /** Erster echter (nicht-Werbung) Eintrag aus {@code lastSongs}. */
+  private static CurrentSong parseApiPreviousSong(JsonObject object, String shortcode, String stationName) {
+    if (object == null || !object.has("lastSongs") || !object.get("lastSongs").isJsonArray()) {
+      return null;
     }
-
-    CurrentSong current = this.currentSong.get();
-    if (current != null && !info.equals(current.getShow())) {
-      // updateAndGet: falls zwischenzeitlich ein neuer WS-Song kam, auf diesen anwenden
-      this.currentSong.updateAndGet(song -> song == null ? null : song.withShow(info));
-      changed = true;
+    for (JsonElement element : object.getAsJsonArray("lastSongs")) {
+      if (element == null || !element.isJsonObject()) {
+        continue;
+      }
+      CurrentSong song = parseApiSong(element.getAsJsonObject(), shortcode, stationName);
+      if (song != null && song.isValid() && !song.isAdBreak()) {
+        return song;
+      }
     }
+    return null;
+  }
 
-    if (changed) {
-      this.addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
+  private static JsonObject jsonObject(JsonObject object, String key) {
+    return object != null && object.has(key) && object.get(key).isJsonObject()
+        ? object.getAsJsonObject(key)
+        : null;
+  }
+
+  private static String jsonString(JsonObject object, String key) {
+    if (!object.has(key) || !object.get(key).isJsonPrimitive()) {
+      return null;
+    }
+    return object.get(key).getAsString();
+  }
+
+  private static long jsonLong(JsonObject object, String key) {
+    if (!object.has(key) || !object.get(key).isJsonPrimitive()) {
+      return 0L;
+    }
+    try {
+      return Math.max(0L, object.get(key).getAsLong());
+    } catch (NumberFormatException | UnsupportedOperationException ignored) {
+      return 0L;
+    }
+  }
+
+  private static boolean jsonBoolean(JsonObject object, String key) {
+    if (!object.has(key) || !object.get(key).isJsonPrimitive()) {
+      return false;
+    }
+    try {
+      return object.get(key).getAsBoolean();
+    } catch (RuntimeException ignored) {
+      return false;
     }
   }
 
@@ -472,7 +580,10 @@ public class CurrentSongService {
   ) {
   }
 
-  private void fetchShowStatus(String streamName, Consumer<ShowStatus> callback) {
+  /**
+   * Roh-Abruf von {@code radioInfo}. Callback {@code null} bei Netzwerk-/HTTP-Fehler.
+   */
+  private void fetchRadioInfo(String streamName, Consumer<JsonObject> callback) {
     if (streamName == null || streamName.isBlank()) {
       callback.accept(null);
       return;
@@ -488,8 +599,20 @@ public class CurrentSongService {
             callback.accept(null);
             return;
           }
-          callback.accept(parseShowStatus(response.get(), streamName));
+          JsonObject object;
+          try {
+            object = response.get();
+          } catch (RuntimeException error) {
+            this.logging.warn("Failed to read radioInfo for " + streamName + " – " + error.getMessage());
+            object = null;
+          }
+          callback.accept(object);
         });
+  }
+
+  private void fetchShowStatus(String streamName, Consumer<ShowStatus> callback) {
+    this.fetchRadioInfo(streamName, object ->
+        callback.accept(object == null ? null : parseShowStatus(object, streamName)));
   }
 
   /**
@@ -702,38 +825,6 @@ public class CurrentSongService {
     this.addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
   }
 
-  private CurrentSong getSongFromJson(JsonObject object, String streamName) {
-    if (!object.has("current")) {
-      return null;
-    }
-    if (!object.get("current").isJsonObject()) {
-      return null;
-    }
-    JsonObject currentSongObject = object.get("current").getAsJsonObject();
-    if (!currentSongObject.has("title") || !currentSongObject.has("artist") || !currentSongObject.has("image")) {
-      return null;
-    }
-    String title = currentSongObject.get("title").getAsString();
-    String artist = currentSongObject.get("artist").getAsString();
-    String image = currentSongObject.get("image").getAsString();
-    return new CurrentSong(title, artist, image).withShow(toShow(parseShowStatus(object, streamName)));
-  }
-
-  /**
-   * Startet/aktualisiert die Now-Playing-Subscription für den aktuell spielenden Sender.
-   */
-  public void fetchCurrentSong() {
-    RadioStream currentStream = this.addon.radioManager().getCurrentStream();
-    if (currentStream == null) {
-      logging.warn("No current stream found, cannot fetch song info");
-      resetCurrentSong();
-      this.nowPlayingService.clearSubscription();
-      this.addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
-      return;
-    }
-    switchStation(currentStream);
-  }
-
   /**
    * Setzt den aktuellen Song zurück, wenn der Stream gestoppt wird.
    */
@@ -748,74 +839,9 @@ public class CurrentSongService {
     this.pendingStreamSelectedNotification.set(false);
     this.lastShowStatusFetchAt.set(0L);
     this.lastStuckRefreshAt.set(0L);
+    this.lastTriggerKey.set(null);
+    this.apiRequestGeneration.incrementAndGet();
     this.artworkCache.bumpGeneration();
-  }
-
-  /**
-   * Legacy-REST-Abruf (Menü/On-Air-Badges). Nicht für das Live-HUD.
-   */
-  public void fetchCurrentSong(String streamName, Consumer<CurrentSong> callback) {
-    if (streamName == null || streamName.isEmpty()) {
-      callback.accept(null);
-      return;
-    }
-    Request.ofGson(JsonObject.class)
-        .url(EvilConstants.API_RADIO_INFO + URLEncoder.encode(streamName, StandardCharsets.UTF_8))
-        .async()
-        .connectTimeout(5000)
-        .readTimeout(5000)
-        .userAgent(this.addon.apiUserAgent())
-        .execute(response -> {
-          if (response.getStatusCode() != 200 || response.hasException()) {
-            callback.accept(null);
-            return;
-          }
-          JsonObject object = response.get();
-          callback.accept(getSongFromJson(object, streamName));
-        });
-  }
-
-  /**
-   * Ein Request für Now-Playing aller Stationen (AzuraCast). Key = Station-Shortcode.
-   */
-  public void fetchAllNowPlaying(Consumer<Map<String, CurrentSong>> callback) {
-    if (callback == null) return;
-    HttpRequest request = HttpRequest.newBuilder(URI.create(EvilConstants.AZURACAST_NOW_PLAYING_URL))
-        .timeout(Duration.ofSeconds(8))
-        .header("User-Agent", this.addon.apiUserAgent())
-        .GET()
-        .build();
-
-    CompletableFuture.supplyAsync(() -> {
-      try {
-        HttpResponse<String> response = this.httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200 || response.body() == null || response.body().isBlank()) {
-          return Map.<String, CurrentSong>of();
-        }
-        return parseAllNowPlaying(response.body());
-      } catch (Exception error) {
-        this.logging.warn("Failed to fetch all now-playing – " + error.getMessage());
-        return Map.<String, CurrentSong>of();
-      }
-    }).thenAccept(callback);
-  }
-
-  private static Map<String, CurrentSong> parseAllNowPlaying(String body) {
-    Map<String, CurrentSong> songs = new HashMap<>();
-    JsonElement root = JsonParser.parseString(body);
-    if (root == null || !root.isJsonArray()) return songs;
-    JsonArray array = root.getAsJsonArray();
-    for (JsonElement element : array) {
-      if (element == null || !element.isJsonObject()) continue;
-      var snapshot = NowPlayingMessageParser.parseNowPlayingSnapshot(element.getAsJsonObject());
-      if (snapshot.isEmpty()) continue;
-      CurrentSong song = snapshot.get().current();
-      if (song == null || !song.isValid()) continue;
-      String shortcode = song.getStationShortcode();
-      if (shortcode == null || shortcode.isBlank()) continue;
-      songs.put(shortcode.trim(), song);
-    }
-    return songs;
   }
 
   public CurrentSong getCurrentSong() {
@@ -830,16 +856,13 @@ public class CurrentSongService {
     return connectionState.get();
   }
 
-  public String getCurrentShortcode() {
-    return currentShortcode.get();
-  }
-
   public ArtworkCache artworkCache() {
     return artworkCache;
   }
 
-  public AzuraCastNowPlayingService nowPlayingService() {
-    return nowPlayingService;
+  /** Beendet die WS-Trigger-Subscription (z. B. beim Stream-Stop). */
+  public void clearSubscription() {
+    this.nowPlayingService.clearSubscription();
   }
 
 }

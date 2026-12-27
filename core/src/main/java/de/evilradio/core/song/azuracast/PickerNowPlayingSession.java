@@ -5,7 +5,6 @@ import de.evilradio.core.song.CurrentSong;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -110,11 +109,6 @@ public final class PickerNowPlayingSession {
         }
         webSocket.request(1);
         return WebSocket.Listener.super.onText(webSocket, data, last);
-      }
-
-      @Override
-      public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-        return WebSocket.Listener.super.onBinary(webSocket, data, last);
       }
 
       @Override

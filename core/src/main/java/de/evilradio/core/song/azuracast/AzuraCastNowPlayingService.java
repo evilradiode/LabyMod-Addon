@@ -5,7 +5,6 @@ import de.evilradio.core.song.CurrentSong;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -23,6 +22,9 @@ import java.util.function.Consumer;
 /**
  * Dynamischer AzuraCast-/Centrifugo-Now-Playing-WebSocket-Client.
  * Strategie B: Bei Senderwechsel Verbindung schließen und mit neuer Subscription neu verbinden.
+ * <p>
+ * Für das HUD dient der WS nur als Songwechsel-Trigger: {@code CurrentSongService} lädt die
+ * angezeigten Daten danach immer aus der Evil-Radio-API ({@code radioInfo}).
  */
 public final class AzuraCastNowPlayingService {
 
@@ -50,59 +52,22 @@ public final class AzuraCastNowPlayingService {
       new AtomicReference<>(NowPlayingConnectionState.IDLE);
   private final StringBuilder textBuffer = new StringBuilder();
 
-  private final AtomicReference<CurrentSong> currentSong = new AtomicReference<>();
-  private final AtomicReference<CurrentSong> previousSong = new AtomicReference<>();
-
   private volatile Consumer<CurrentSong> songListener = song -> {
-  };
-  private volatile Consumer<CurrentSong> previousSongListener = song -> {
   };
   private volatile BiConsumer<NowPlayingConnectionState, String> stateListener = (state, shortcode) -> {
   };
 
+  /**
+   * Trigger-Listener: erhält den vom WS gemeldeten Song (nur zur Erkennung eines Songwechsels).
+   */
   public void setSongListener(Consumer<CurrentSong> songListener) {
     this.songListener = songListener == null ? song -> {
     } : songListener;
   }
 
-  /**
-   * Listener für den zuletzt gespielten Song. Wird mit {@code null} aufgerufen, wenn keine
-   * Verlaufsdaten vorliegen.
-   */
-  public void setPreviousSongListener(Consumer<CurrentSong> previousSongListener) {
-    this.previousSongListener = previousSongListener == null ? song -> {
-    } : previousSongListener;
-  }
-
-  /**
-   * Der aktuell laufende Song des abonnierten Senders oder {@code null}.
-   */
-  public CurrentSong currentSong() {
-    return currentSong.get();
-  }
-
-  /**
-   * Der zuletzt gespielte Song des abonnierten Senders oder {@code null}.
-   */
-  public CurrentSong previousSong() {
-    return previousSong.get();
-  }
-
   public void setStateListener(BiConsumer<NowPlayingConnectionState, String> stateListener) {
     this.stateListener = stateListener == null ? (state, shortcode) -> {
     } : stateListener;
-  }
-
-  public NowPlayingConnectionState connectionState() {
-    return connectionState.get();
-  }
-
-  public String activeShortcode() {
-    return guard.activeShortcode();
-  }
-
-  public long currentGeneration() {
-    return guard.currentGeneration();
   }
 
   public void start() {
@@ -128,7 +93,6 @@ public final class AzuraCastNowPlayingService {
     long generation = guard.switchTo(normalized);
     cancelReconnect();
     closeSocket();
-    resetSongs();
     publishState(NowPlayingConnectionState.LOADING, normalized);
     connect(generation, normalized, false);
   }
@@ -141,7 +105,6 @@ public final class AzuraCastNowPlayingService {
     guard.clear();
     cancelReconnect();
     closeSocket();
-    resetSongs();
     publishState(NowPlayingConnectionState.IDLE, null);
   }
 
@@ -151,7 +114,6 @@ public final class AzuraCastNowPlayingService {
     cancelReconnect();
     guard.clear();
     closeSocket();
-    resetSongs();
     publishState(NowPlayingConnectionState.IDLE, null);
   }
 
@@ -191,11 +153,6 @@ public final class AzuraCastNowPlayingService {
           handleMessage(generation, shortcode, message);
         }
         return WebSocket.Listener.super.onText(webSocket, data, last);
-      }
-
-      @Override
-      public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-        return WebSocket.Listener.super.onBinary(webSocket, data, last);
       }
 
       @Override
@@ -253,13 +210,7 @@ public final class AzuraCastNowPlayingService {
       return;
     }
 
-    CurrentSong previous = publication.get().previousSong();
-
-    currentSong.set(song);
-    previousSong.set(previous);
-
     songListener.accept(song);
-    previousSongListener.accept(previous);
   }
 
   private void scheduleReconnect(long generation, String shortcode) {
@@ -303,11 +254,6 @@ public final class AzuraCastNowPlayingService {
         }
       }
     }
-  }
-
-  private void resetSongs() {
-    currentSong.set(null);
-    previousSong.set(null);
   }
 
   private void publishState(NowPlayingConnectionState state, String shortcode) {

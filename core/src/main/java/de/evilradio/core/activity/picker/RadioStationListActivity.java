@@ -95,6 +95,8 @@ public class RadioStationListActivity extends SimpleActivity {
   private final List<RadioStationRowWidget> rows = new ArrayList<>();
   private final List<RadioStream> displayStreams = new ArrayList<>();
   private final Map<String, CurrentSong> songByShortcode = new ConcurrentHashMap<>();
+  /** Letzte WS-Song-Identität pro Sender – nur echte Wechsel lösen einen radioInfo-Abruf aus. */
+  private final Map<String, String> triggerKeyByShortcode = new ConcurrentHashMap<>();
 
   private PickerTab activeTab = PickerTab.STATIONS;
   private int selectedScheduleDayIndex;
@@ -704,6 +706,7 @@ public class RadioStationListActivity extends SimpleActivity {
 
   public void startNowPlayingSession() {
     this.stopNowPlayingSession();
+    this.triggerKeyByShortcode.clear();
     Set<String> shortcodes = new LinkedHashSet<>();
     for (RadioStream stream : this.displayStreams) {
       if (!StationPickerController.isPlayable(stream)) {
@@ -729,7 +732,7 @@ public class RadioStationListActivity extends SimpleActivity {
 
   private void startNowPlayingSnapshotTask() {
     this.stopNowPlayingSnapshotTask();
-    // REST-Fallback: WS liefert Songwechsel manchmal nicht zuverlässig für alle Sender.
+    // radioInfo-Polling als Fallback: WS-Trigger kommen manchmal nicht zuverlässig für alle Sender.
     this.nowPlayingSnapshotTask = Task.builder(this::fetchAllSongsSnapshot)
         .repeat(15, TimeUnit.SECONDS)
         .build();
@@ -743,24 +746,29 @@ public class RadioStationListActivity extends SimpleActivity {
     }
   }
 
+  /** Songdaten aller abspielbaren Sender aus radioInfo laden. */
   private void fetchAllSongsSnapshot() {
-    this.addon.currentSongService().fetchAllNowPlaying(songs -> {
-      if (songs == null || songs.isEmpty()) {
+    this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
+      for (RadioStream stream : this.displayStreams) {
+        if (StationPickerController.isPlayable(stream)) {
+          this.fetchStationSong(stream);
+        }
+      }
+    });
+  }
+
+  private void fetchStationSong(RadioStream stream) {
+    String key = this.shortcodeOf(stream);
+    if (key == null) {
+      return;
+    }
+    this.addon.currentSongService().fetchStationSong(stream, song -> {
+      if (song == null || !song.isValid()) {
         return;
       }
       this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
-        for (Map.Entry<String, CurrentSong> entry : songs.entrySet()) {
-          CurrentSong song = entry.getValue();
-          if (song == null || !song.isValid()) {
-            continue;
-          }
-          String key = normalizeShortcode(entry.getKey());
-          if (key == null) {
-            continue;
-          }
-          this.songByShortcode.put(key, song);
-          this.applySongToRows(key, song);
-        }
+        this.songByShortcode.put(key, song);
+        this.applySongToRows(key, song);
         this.refreshNowPlaying();
       });
     });
@@ -791,15 +799,29 @@ public class RadioStationListActivity extends SimpleActivity {
     this.applySongToRows(shortcode, live);
   }
 
-  private void onPickerSongUpdate(String shortcode, CurrentSong song) {
-    if (shortcode == null || song == null || !song.isValid()) {
+  /**
+   * WS-Trigger: Bei Songwechsel eines Senders dessen Daten aus radioInfo nachladen.
+   * Die WS-Daten selbst werden nicht angezeigt.
+   */
+  private void onPickerSongUpdate(String shortcode, CurrentSong wsSong) {
+    if (shortcode == null || wsSong == null || !wsSong.isValid()) {
       return;
     }
     String key = normalizeShortcode(shortcode);
-    this.songByShortcode.put(key, song);
+    if (key == null) {
+      return;
+    }
+    String triggerKey = CurrentSongService.triggerKey(wsSong);
+    if (triggerKey.equals(this.triggerKeyByShortcode.put(key, triggerKey))) {
+      return;
+    }
     this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
-      this.applySongToRows(key, song);
-      this.refreshNowPlaying();
+      for (RadioStream stream : this.displayStreams) {
+        if (key.equals(this.shortcodeOf(stream))) {
+          this.fetchStationSong(stream);
+          return;
+        }
+      }
     });
   }
 

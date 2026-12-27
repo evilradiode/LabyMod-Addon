@@ -86,7 +86,7 @@ public class RadioManager {
     radioPlayer.stop();
 
     addon.currentSongService().resetCurrentSong();
-    addon.currentSongService().nowPlayingService().clearSubscription();
+    addon.currentSongService().clearSubscription();
     addon.requestHudWidgetUpdate(CurrentSongHudWidget.SONG_CHANGE_REASON);
     addon.sharingController().broadcastCurrentStream();
   }

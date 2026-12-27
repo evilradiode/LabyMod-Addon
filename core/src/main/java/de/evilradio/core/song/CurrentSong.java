@@ -1,17 +1,15 @@
 package de.evilradio.core.song;
 
-import de.evilradio.core.EvilConstants;
 import net.labymod.api.util.I18n;
 
 /**
  * Unveränderlicher Snapshot der Now-Playing-Daten eines Senders.
  * <p>
- * Track-Daten kommen aus AzuraCast (WebSocket/REST), Sendungsdaten ({@link Show}) ausschließlich
- * aus der Evil-Radio-REST-API ({@code radioInfo}).
+ * Track- und Sendungsdaten kommen aus der Evil-Radio-REST-API ({@code radioInfo}). Der
+ * AzuraCast-WebSocket dient nur als Trigger für Songwechsel.
  */
 public final class CurrentSong {
 
-  private final int stationId;
   private final String stationName;
   private final String stationShortcode;
   private final String title;
@@ -25,12 +23,10 @@ public final class CurrentSong {
   private final boolean adBreak;
   private final Show show;
 
-  public CurrentSong(String title, String artist, String imageUrl) {
-    this(0, null, null, title, artist, imageUrl, null, 0L, 0L, 0L, System.currentTimeMillis());
-  }
-
+  /**
+   * @param advertisement Werbe-Flag der Evil-Radio-API ({@code advertisement})
+   */
   public CurrentSong(
-      int stationId,
       String stationName,
       String stationShortcode,
       String title,
@@ -40,16 +36,15 @@ public final class CurrentSong {
       long playedAt,
       long duration,
       long elapsedAtUpdate,
-      long receivedAt
+      long receivedAt,
+      boolean advertisement
   ) {
     String rawTitle = title == null ? "" : title;
     String rawArtist = artist == null ? "" : artist;
-    boolean ad = isAdBreakMarker(rawTitle) || isAdBreakMarker(rawArtist);
-    this.stationId = stationId;
     this.stationName = stationName;
     this.stationShortcode = stationShortcode;
-    this.adBreak = ad;
-    if (ad) {
+    this.adBreak = advertisement;
+    if (advertisement) {
       this.title = I18n.translate("evilradio.widget.adBreakTitle");
       this.artist = I18n.translate("evilradio.widget.adBreakArtist");
     } else {
@@ -66,7 +61,6 @@ public final class CurrentSong {
   }
 
   private CurrentSong(CurrentSong source, String stationShortcode, Show show) {
-    this.stationId = source.stationId;
     this.stationName = source.stationName;
     this.stationShortcode = stationShortcode;
     this.title = source.title;
@@ -79,14 +73,6 @@ public final class CurrentSong {
     this.receivedAt = source.receivedAt;
     this.adBreak = source.adBreak;
     this.show = show == null ? Show.NONE : show;
-  }
-
-  private static boolean isAdBreakMarker(String value) {
-    return value != null && value.trim().equalsIgnoreCase(EvilConstants.AD_BREAK_MARKER);
-  }
-
-  public int getStationId() {
-    return stationId;
   }
 
   public String getStationName() {
@@ -159,7 +145,7 @@ public final class CurrentSong {
 
   /**
    * Startzeit (Unix-Sekunden/-Millis): bei Live-Sendung mit Sendefenster der Sendungsbeginn,
-   * sonst der Track-Start aus AzuraCast.
+   * sonst der Track-Start ({@code startedAt}).
    */
   public long getPlayedAt() {
     return hasLiveShowWindow() ? show.playedAtSec() : playedAt;
@@ -170,14 +156,6 @@ public final class CurrentSong {
    */
   public long getDuration() {
     return hasLiveShowWindow() ? show.durationSec() : duration;
-  }
-
-  public long getElapsedAtUpdate() {
-    return elapsedAtUpdate;
-  }
-
-  public long getReceivedAt() {
-    return receivedAt;
   }
 
   /** Bei Live-Sendung z. B. {@code 14:00–16:00 Uhr}, sonst {@code null}. */
@@ -332,8 +310,7 @@ public final class CurrentSong {
   @Override
   public String toString() {
     return "CurrentSong{" +
-        "stationId=" + stationId +
-        ", stationName='" + stationName + '\'' +
+        "stationName='" + stationName + '\'' +
         ", stationShortcode='" + stationShortcode + '\'' +
         ", title='" + title + '\'' +
         ", artist='" + artist + '\'' +
