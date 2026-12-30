@@ -718,6 +718,7 @@ public class RadioStationListActivity extends SimpleActivity {
       }
     }
 
+    this.seedCachedSongs();
     this.seedLivePlayingSong();
     this.fetchAllSongsSnapshot();
     this.refreshNowPlaying();
@@ -733,7 +734,9 @@ public class RadioStationListActivity extends SimpleActivity {
   private void startNowPlayingSnapshotTask() {
     this.stopNowPlayingSnapshotTask();
     // radioInfo-Polling als Fallback: WS-Trigger kommen manchmal nicht zuverlässig für alle Sender.
+    // Erster Abruf passiert direkt in startNowPlayingSession() – daher erst nach 15 s pollen.
     this.nowPlayingSnapshotTask = Task.builder(this::fetchAllSongsSnapshot)
+        .delay(15, TimeUnit.SECONDS)
         .repeat(15, TimeUnit.SECONDS)
         .build();
     this.nowPlayingSnapshotTask.execute();
@@ -746,15 +749,33 @@ public class RadioStationListActivity extends SimpleActivity {
     }
   }
 
-  /** Songdaten aller abspielbaren Sender aus radioInfo laden. */
+  /** Songdaten aller abspielbaren Sender laden (Bulk-Request, Fallback Einzelabrufe). */
   private void fetchAllSongsSnapshot() {
     this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
-      for (RadioStream stream : this.displayStreams) {
-        if (StationPickerController.isPlayable(stream)) {
-          this.fetchStationSong(stream);
+      List<RadioStream> streams = new ArrayList<>(this.displayStreams);
+      this.addon.currentSongService().fetchAllStationSongs(streams, (stream, song) -> {
+        String key = this.shortcodeOf(stream);
+        if (key == null) {
+          return;
         }
-      }
+        this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {
+          this.songByShortcode.put(key, song);
+          this.applySongToRows(key, song);
+          this.refreshNowPlaying();
+        });
+      });
     });
+  }
+
+  /** Vorgeladene Songs (Addon-Start / letzter Abruf) sofort anzeigen, bevor frische Daten kommen. */
+  private void seedCachedSongs() {
+    for (Map.Entry<String, CurrentSong> entry : this.addon.currentSongService().cachedStationSongs().entrySet()) {
+      String key = normalizeShortcode(entry.getKey());
+      if (key != null && entry.getValue() != null && entry.getValue().isValid()) {
+        this.songByShortcode.put(key, entry.getValue());
+        this.applySongToRows(key, entry.getValue());
+      }
+    }
   }
 
   private void fetchStationSong(RadioStream stream) {
@@ -812,7 +833,10 @@ public class RadioStationListActivity extends SimpleActivity {
       return;
     }
     String triggerKey = CurrentSongService.triggerKey(wsSong);
-    if (triggerKey.equals(this.triggerKeyByShortcode.put(key, triggerKey))) {
+    String previousKey = this.triggerKeyByShortcode.put(key, triggerKey);
+    // Erste Meldung pro Sender (recover beim Connect) nur merken – den aktuellen Stand liefert
+    // bereits der initiale Bulk-Abruf. Erst echte Wechsel lösen einen Einzelabruf aus.
+    if (previousKey == null || triggerKey.equals(previousKey)) {
       return;
     }
     this.addon.labyAPI().minecraft().executeOnRenderThread(() -> {

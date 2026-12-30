@@ -88,6 +88,8 @@ public class EvilRadioAddon extends LabyAddon<EvilRadioConfiguration> {
 
     this.radioStreamService = new RadioStreamService(this);
     this.radioStreamService.loadStreams(() -> {
+      // Songs aller Sender vorladen, damit der Sender-Picker beim ersten Öffnen sofort Daten hat.
+      this.currentSongService.prefetchStationSongs();
       // Nach dem Laden der Streams: Prüfe, ob Auto-Start beim Spielstart aktiviert ist
       if (configuration().autoStartMode().get() == EvilRadioConfiguration.AutoStartMode.DISABLED) return;
       EvilRadioConfiguration.AutoStartMode mode = configuration().autoStartMode().get();

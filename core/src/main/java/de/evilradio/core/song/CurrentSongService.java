@@ -17,11 +17,17 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.labymod.api.client.component.Component;
 import net.labymod.api.client.gui.icon.Icon;
@@ -36,6 +42,10 @@ public class CurrentSongService {
   private static final long SHOW_STATUS_HEARTBEAT_MS = 12L * 60L * 1_000L;
   /** Badges nach letztem API-true behalten (Abmoderation nach Sendeplan-Ende). */
   private static final long LIVE_STATUS_GRACE_MS = 10L * 60L * 1_000L;
+  /** {@code ?radioInfo=all}: Songs aller Sender in einem Request. */
+  private static final String BULK_RADIO_INFO_KEY = "all";
+  /** Nach fehlgeschlagenem Bulk-Request so lange auf Einzelabrufe ausweichen. */
+  private static final long BULK_RETRY_AFTER_MS = 10L * 60L * 1_000L;
   private static final ZoneId SHOW_TIME_ZONE = ZoneId.of("Europe/Berlin");
   private static final DateTimeFormatter SHOW_TIME_FORMAT = DateTimeFormatter.ofPattern("H:mm");
 
@@ -57,6 +67,10 @@ public class CurrentSongService {
   private final AtomicLong apiRequestGeneration = new AtomicLong(0L);
   /** Identität des letzten WS-Songwechsels, damit nur echte Wechsel einen API-Call auslösen. */
   private final AtomicReference<String> lastTriggerKey = new AtomicReference<>();
+  /** Bulk-Endpoint nicht verfügbar → bis zu diesem Zeitpunkt Einzelabrufe nutzen. */
+  private final AtomicLong bulkUnsupportedUntil = new AtomicLong(0L);
+  /** Zuletzt geladene Songs pro Sender (Shortcode lowercase) – sofortige Anzeige im Picker. */
+  private final ConcurrentHashMap<String, CurrentSong> stationSongCache = new ConcurrentHashMap<>();
   /** Pro Sender: letztes radioInfo-true für OnAir/Twitch-Grace. */
   private final ConcurrentHashMap<String, LiveGrace> liveGraceByStation = new ConcurrentHashMap<>();
 
@@ -244,10 +258,108 @@ public class CurrentSongService {
         return;
       }
       CurrentSong song = parseApiSong(jsonObject(object, "current"), shortcode, streamName);
-      callback.accept(song == null || !song.isValid()
-          ? null
-          : song.withShow(toShow(parseShowStatus(object, streamName))));
+      if (song == null || !song.isValid()) {
+        callback.accept(null);
+        return;
+      }
+      song = song.withShow(toShow(parseShowStatus(object, streamName)));
+      this.cacheStationSong(song);
+      callback.accept(song);
     });
+  }
+
+  /**
+   * Lädt die aktuellen Songs mehrerer Sender – bevorzugt mit einem Bulk-Request
+   * ({@code ?radioInfo=all}), sonst per Einzelabruf. Der Bulk-Endpoint liefert nur {@code current}
+   * pro Sender (ohne Sendung/Verlauf); Sendungsdaten für Mashup kommen separat.
+   *
+   * @param callback wird pro erfolgreich geladenem Sender aufgerufen (Thread des HTTP-Callbacks)
+   */
+  public void fetchAllStationSongs(Collection<RadioStream> streams, BiConsumer<RadioStream, CurrentSong> callback) {
+    List<RadioStream> targets = new ArrayList<>();
+    if (streams != null) {
+      for (RadioStream stream : streams) {
+        if (stream != null && stream.getName() != null && !stream.getName().isBlank()
+            && stream.getUrl() != null && !stream.getUrl().isEmpty()) {
+          targets.add(stream);
+        }
+      }
+    }
+    if (targets.isEmpty()) {
+      return;
+    }
+    if (System.currentTimeMillis() < this.bulkUnsupportedUntil.get()) {
+      this.fetchStationSongsIndividually(targets, callback);
+      return;
+    }
+
+    this.fetchRadioInfo(BULK_RADIO_INFO_KEY, object -> {
+      // Ohne Bulk-Support liefert die API einen leeren Body bzw. ein Einzel-radioInfo-Objekt.
+      List<RadioStream> missing = new ArrayList<>(targets);
+      if (object != null && !object.has("current")) {
+        for (RadioStream stream : targets) {
+          CurrentSong song = parseBulkEntry(object, stream);
+          if (song != null) {
+            missing.remove(stream);
+            this.cacheStationSong(song);
+            callback.accept(stream, song);
+          }
+        }
+      }
+      if (missing.size() == targets.size()) {
+        this.bulkUnsupportedUntil.set(System.currentTimeMillis() + BULK_RETRY_AFTER_MS);
+      }
+      // Sender, die im Bulk fehlen (oder Bulk nicht verfügbar), einzeln nachladen.
+      this.fetchStationSongsIndividually(missing, callback);
+    });
+  }
+
+  /** Lädt alle abspielbaren Sender im Hintergrund vor, damit der Picker sofort Daten hat. */
+  public void prefetchStationSongs() {
+    this.fetchAllStationSongs(this.addon.radioStreamService().streams(), (stream, song) -> {
+    });
+  }
+
+  /**
+   * Zuletzt geladene Songs pro Sender (Key = AzuraCast-Shortcode, lowercase) zur sofortigen
+   * Anzeige; werden bei jedem Abruf aktualisiert.
+   */
+  public Map<String, CurrentSong> cachedStationSongs() {
+    return Collections.unmodifiableMap(this.stationSongCache);
+  }
+
+  private void fetchStationSongsIndividually(List<RadioStream> streams, BiConsumer<RadioStream, CurrentSong> callback) {
+    for (RadioStream stream : streams) {
+      this.fetchStationSong(stream, song -> {
+        if (song != null) {
+          callback.accept(stream, song);
+        }
+      });
+    }
+  }
+
+  /** Eintrag {@code <Sendername>: {"current": {...}}} (Key case-insensitiv) aus der Bulk-Antwort. */
+  private static CurrentSong parseBulkEntry(JsonObject bulk, RadioStream stream) {
+    JsonObject entry = null;
+    for (Map.Entry<String, JsonElement> candidate : bulk.entrySet()) {
+      if (candidate.getKey().equalsIgnoreCase(stream.getName()) && candidate.getValue().isJsonObject()) {
+        entry = candidate.getValue().getAsJsonObject();
+        break;
+      }
+    }
+    if (entry == null) {
+      return null;
+    }
+    JsonObject current = entry.has("current") ? jsonObject(entry, "current") : entry;
+    CurrentSong song = parseApiSong(current, stream.getAzuraCastShortcode(), stream.getName());
+    return song == null || !song.isValid() ? null : song;
+  }
+
+  private void cacheStationSong(CurrentSong song) {
+    String shortcode = song.getStationShortcode();
+    if (shortcode != null && !shortcode.isBlank()) {
+      this.stationSongCache.put(shortcode.trim().toLowerCase(Locale.ROOT), song);
+    }
   }
 
   /**
